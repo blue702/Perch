@@ -19,9 +19,39 @@
         TextOptions.TextFormattingMode="Ideal"
         TextOptions.TextRenderingMode="Grayscale"
         AutomationProperties.Name="Perch 任务栏电量"
+        MouseLeftButtonDown="Root_MouseLeftButtonDown"
         MouseLeftButtonUp="Root_MouseLeftButtonUp"
-        MouseRightButtonUp="Root_MouseRightButtonUp">
+        MouseMove="Root_MouseMove"
+        MouseRightButtonUp="Root_MouseRightButtonUp"
+        LostMouseCapture="Root_LostMouseCapture">
     <Window.Resources>
+        <Style x:Key="DockedSurfaceStyle" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource StripHoverBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FloatingSurfaceStyle" TargetType="Border">
+            <Setter Property="Background" Value="#F4F6F8" />
+            <Setter Property="BorderBrush" Value="#1F000000" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270"
+                                      Opacity="0.18" Color="#000000" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FFFFFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <SolidColorBrush x:Key="StripIconBrush" Color="#5A6664" />
         <SolidColorBrush x:Key="StripUnitBrush" Color="#64706E" />
         <SolidColorBrush x:Key="StripValueHighBrush" Color="#0F7B5F" />
@@ -70,20 +100,10 @@
     </Window.Resources>
 
     <Border x:Name="StripRoot" CornerRadius="7"
+            Style="{StaticResource DockedSurfaceStyle}"
             ToolTip="{Binding TooltipText}"
             ToolTipService.InitialShowDelay="500"
             Cursor="Hand">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Setter Property="Background" Value="Transparent" />
-                <Style.Triggers>
-                    <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource StripHoverBrush}" />
-                    </Trigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
-
         <Grid Margin="7,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />

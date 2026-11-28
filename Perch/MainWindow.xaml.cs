@@ -55,6 +55,13 @@ public partial class MainWindow : Window
 
     public bool AutoStartEnabled => _viewModel.AutoStart;
 
+    public bool StripIsFloating => _strip.IsFloating;
+
+    public void ToggleStripPlacement()
+    {
+        _strip.ToggleDocking();
+    }
+
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         if (!string.IsNullOrWhiteSpace(ScreenshotPath) && !_captureScheduled)
@@ -88,7 +95,15 @@ public partial class MainWindow : Window
         Top = Math.Max(workArea.Top + 8, workArea.Bottom - 410);
         Show();
         UpdateLayout();
-        PositionWindow();
+        if (_strip.IsFloating)
+        {
+            PositionWindowNextToStrip();
+        }
+        else
+        {
+            PositionWindow();
+        }
+
         SetForegroundWindow(new WindowInteropHelper(this).Handle);
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -207,6 +222,30 @@ public partial class MainWindow : Window
         var height = ActualHeight > 1 ? ActualHeight : 420;
         Left = Math.Max(area.Left + 8, area.Right - width - 12);
         Top = Math.Max(area.Top + 8, area.Bottom - height - 12);
+    }
+
+    private void PositionWindowNextToStrip()
+    {
+        var area = SystemParameters.WorkArea;
+        var width = ActualWidth > 1 ? ActualWidth : Width;
+        var height = ActualHeight > 1 ? ActualHeight : 420;
+        var stripWidth = _strip.ActualWidth > 1 ? _strip.ActualWidth : _strip.Width;
+        var stripHeight = _strip.ActualHeight > 1 ? _strip.ActualHeight : _strip.Height;
+
+        var left = _strip.Left;
+        var top = _strip.Top + stripHeight + 10;
+        if (top + height > area.Bottom - 8)
+        {
+            top = _strip.Top - height - 10;
+        }
+
+        if (left + width > area.Right - 8)
+        {
+            left = _strip.Left + stripWidth - width;
+        }
+
+        Left = Math.Clamp(left, area.Left + 8, Math.Max(area.Left + 8, area.Right - width - 8));
+        Top = Math.Clamp(top, area.Top + 8, Math.Max(area.Top + 8, area.Bottom - height - 8));
     }
 
     private void Monitor_SnapshotReady(DeviceSnapshot snapshot)

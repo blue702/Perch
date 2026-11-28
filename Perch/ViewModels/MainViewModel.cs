@@ -75,7 +75,8 @@ internal sealed class MainViewModel : ObservableObject
         SyncText = age < TimeSpan.FromSeconds(6) ? "刚刚同步" : $"{(int)Math.Max(1, age.TotalSeconds)} 秒前同步";
         TooltipText = string.Join(Environment.NewLine, Devices.Select(d =>
             $"{d.Name}  {(d.HasBattery ? d.PercentText + "%" : "—")}  ·  {d.StatusText}"))
-            + Environment.NewLine + Environment.NewLine + "单击打开面板，右键打开菜单";
+            + Environment.NewLine + Environment.NewLine
+            + "单击打开面板 · 按住拖动可移到屏幕角落 · 右键打开菜单";
         IsRefreshing = false;
     }
 }

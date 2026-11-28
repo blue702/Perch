@@ -13,6 +13,7 @@ internal sealed class TrayService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly ContextMenu _menu;
     private readonly MenuItem _startupItem;
+    private readonly MenuItem _placementItem;
     private readonly List<Icon> _retiredIcons = new();
     private Icon? _currentIcon;
     private string _signature = string.Empty;
@@ -37,6 +38,8 @@ internal sealed class TrayService : IDisposable
             IsCheckable = true
         };
         _startupItem.Click += (_, _) => _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
+        _placementItem = new MenuItem();
+        _placementItem.Click += (_, _) => _owner.ToggleStripPlacement();
 
         _menu = new ContextMenu
         {
@@ -47,6 +50,8 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanelFromTray()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(_placementItem);
+        _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(CreateItem("退出 Perch", (_, _) => _owner.ExitFromMenu()));
@@ -54,6 +59,7 @@ internal sealed class TrayService : IDisposable
         {
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
+            _placementItem.Header = _owner.StripIsFloating ? "停靠到任务栏" : "浮动到屏幕角落";
         };
         _menu.Closed += (_, _) => _owner.OnTrayMenuClosed();
     }
