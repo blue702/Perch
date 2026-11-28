@@ -25,13 +25,8 @@ internal static class TrayIconFactory
         using var tileBorder = new Pen(Color.FromArgb(54, 255, 255, 255), 1f);
         graphics.DrawPath(tileBorder, tilePath);
 
-        var connected = snapshot?.Devices.Where(d => d.IsConnected).ToList() ?? new List<DeviceReading>();
-        var percent = connected.Where(d => d.Percent.HasValue)
-            .Select(d => d.Percent!.Value)
-            .DefaultIfEmpty(0)
-            .Min();
-        var known = connected.Any(d => d.Percent.HasValue);
-        var charging = connected.Any(d => d.IsCharging);
+        var (minPercent, known, charging, _) = Summarize(snapshot);
+        var percent = minPercent ?? 0;
 
         var color = !known
             ? Color.FromArgb(126, 139, 154)
@@ -99,12 +94,37 @@ internal static class TrayIconFactory
             return "none";
         }
 
-        var connected = snapshot.Devices.Where(d => d.IsConnected).ToList();
-        var percent = connected.Where(d => d.Percent.HasValue)
-            .Select(d => d.Percent!.Value)
-            .DefaultIfEmpty(-1)
-            .Min();
-        return $"{percent}:{connected.Any(d => d.IsCharging)}:{connected.Count}";
+        var (percent, _, charging, connectedCount) = Summarize(snapshot);
+        return $"{percent ?? -1}:{charging}:{connectedCount}";
+    }
+
+    private static (int? Percent, bool Known, bool Charging, int ConnectedCount) Summarize(
+        DeviceSnapshot? snapshot)
+    {
+        int? percent = null;
+        var charging = false;
+        var connectedCount = 0;
+        if (snapshot is null)
+        {
+            return (null, false, false, 0);
+        }
+
+        foreach (var device in snapshot.Devices)
+        {
+            if (!device.IsConnected)
+            {
+                continue;
+            }
+
+            connectedCount++;
+            charging |= device.IsCharging;
+            if (device.Percent is { } value && (percent is null || value < percent.Value))
+            {
+                percent = value;
+            }
+        }
+
+        return (percent, percent.HasValue, charging, connectedCount);
     }
 
     private static GraphicsPath RoundedRectangle(RectangleF rectangle, float radius)

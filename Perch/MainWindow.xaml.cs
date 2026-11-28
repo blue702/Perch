@@ -48,7 +48,8 @@ public partial class MainWindow : Window
         _monitor.Start();
         Loaded += MainWindow_Loaded;
         SourceInitialized += MainWindow_SourceInitialized;
-        new WindowInteropHelper(this).EnsureHandle();
+        // Keep the panel window lazy: creating its HWND here eagerly allocates
+        // WPF render resources even when Perch starts quietly in the tray.
     }
 
     public string? ScreenshotPath { get; init; }

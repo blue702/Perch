@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,6 +10,8 @@ namespace Perch.Services;
 
 internal sealed class TrayService : IDisposable
 {
+    private const int MaxRetiredIcons = 4;
+
     private readonly MainWindow _owner;
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly ContextMenu _menu;
@@ -72,7 +75,10 @@ internal sealed class TrayService : IDisposable
             text = text[..117] + "…";
         }
 
-        _notifyIcon.Text = text;
+        if (!string.Equals(_notifyIcon.Text, text, StringComparison.Ordinal))
+        {
+            _notifyIcon.Text = text;
+        }
 
         var signature = TrayIconFactory.Signature(snapshot);
         if (signature == _signature)
@@ -92,7 +98,7 @@ internal sealed class TrayService : IDisposable
                 // previous HICON while it processes the update, and disposing it
                 // immediately can leave a blank notification-area slot.
                 _retiredIcons.Add(previous);
-                if (_retiredIcons.Count > 8)
+                if (_retiredIcons.Count > MaxRetiredIcons)
                 {
                     _retiredIcons[0].Dispose();
                     _retiredIcons.RemoveAt(0);
@@ -126,7 +132,7 @@ internal sealed class TrayService : IDisposable
             return "Perch · 正在读取外设…";
         }
 
-        var lines = new List<string> { "Perch · 外设电量" };
+        var text = new StringBuilder("Perch · 外设电量");
         foreach (var device in snapshot.Devices)
         {
             var value = device.IsConnected
@@ -136,10 +142,10 @@ internal sealed class TrayService : IDisposable
                         ? $"≈{device.Percent}%"
                         : $"{device.Percent}%"
                 : "未连接";
-            lines.Add($"{device.Name}  {value}");
+            text.AppendLine().Append(device.Name).Append("  ").Append(value);
         }
 
-        return string.Join(Environment.NewLine, lines);
+        return text.ToString();
     }
 
     private void OnMouseClick(object? sender, Forms.MouseEventArgs e)
