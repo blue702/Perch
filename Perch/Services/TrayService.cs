@@ -16,7 +16,9 @@ internal sealed class TrayService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly ContextMenu _menu;
     private readonly MenuItem _startupItem;
-    private readonly MenuItem _placementItem;
+    private readonly MenuItem _dockItem;
+    private readonly MenuItem[] _toneItems;
+    private readonly ContextMenuDismissal _menuDismissal;
     private readonly List<Icon> _retiredIcons = new();
     private Icon? _currentIcon;
     private string _signature = string.Empty;
@@ -40,9 +42,18 @@ internal sealed class TrayService : IDisposable
             Header = "开机自动启动",
             IsCheckable = true
         };
-        _startupItem.Click += (_, _) => _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
-        _placementItem = new MenuItem();
-        _placementItem.Click += (_, _) => _owner.ToggleStripPlacement();
+        _startupItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
+        };
+        _dockItem = CreateItem("停靠到任务栏", (_, _) => _owner.DockStrip());
+        _toneItems = new[]
+        {
+            CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
+            CreateToneItem("样式：始终淡雅", StripTone.Subtle),
+            CreateToneItem("样式：始终明亮", StripTone.Bright)
+        };
 
         _menu = new ContextMenu
         {
@@ -53,7 +64,17 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanelFromTray()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(_placementItem);
+        _menu.Items.Add(_dockItem);
+        _menu.Items.Add(CreateCornerItem("移动到左上角", ScreenCorner.TopLeft));
+        _menu.Items.Add(CreateCornerItem("移动到右上角", ScreenCorner.TopRight));
+        _menu.Items.Add(CreateCornerItem("移动到左下角", ScreenCorner.BottomLeft));
+        _menu.Items.Add(CreateCornerItem("移动到右下角", ScreenCorner.BottomRight));
+        _menu.Items.Add(new Separator());
+        foreach (var item in _toneItems)
+        {
+            _menu.Items.Add(item);
+        }
+
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -62,9 +83,14 @@ internal sealed class TrayService : IDisposable
         {
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
-            _placementItem.Header = _owner.StripIsFloating ? "停靠到任务栏" : "浮动到任意位置";
+            _dockItem.Visibility = _owner.StripIsFloating ? Visibility.Visible : Visibility.Collapsed;
+            for (var index = 0; index < _toneItems.Length; index++)
+            {
+                _toneItems[index].IsChecked = (StripTone)index == _owner.CurrentStripTone;
+            }
         };
         _menu.Closed += (_, _) => _owner.OnTrayMenuClosed();
+        _menuDismissal = new ContextMenuDismissal(_menu);
     }
 
     public void Update(DeviceSnapshot snapshot)
@@ -118,10 +144,30 @@ internal sealed class TrayService : IDisposable
         _startupItem.IsChecked = enabled;
     }
 
-    private static MenuItem CreateItem(string header, RoutedEventHandler handler)
+    private MenuItem CreateItem(string header, RoutedEventHandler handler)
     {
         var item = new MenuItem { Header = header };
-        item.Click += handler;
+        item.Click += (sender, args) =>
+        {
+            _menu.IsOpen = false;
+            handler(sender, args);
+        };
+        return item;
+    }
+
+    private MenuItem CreateCornerItem(string header, ScreenCorner corner)
+    {
+        return CreateItem(header, (_, _) => _owner.MoveStripToScreen(corner));
+    }
+
+    private MenuItem CreateToneItem(string header, StripTone tone)
+    {
+        var item = new MenuItem { Header = header, IsCheckable = true };
+        item.Click += (_, _) =>
+        {
+            _menu.IsOpen = false;
+            _owner.SetStripTone(tone);
+        };
         return item;
     }
 
@@ -181,6 +227,7 @@ internal sealed class TrayService : IDisposable
         }
 
         _disposed = true;
+        _menuDismissal.Dispose();
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();

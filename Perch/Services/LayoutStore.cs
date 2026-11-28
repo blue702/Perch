@@ -3,9 +3,29 @@ using System.Text.Json;
 
 namespace Perch.Services;
 
-internal sealed record StripLayout(bool Docked, double? Left, double? Top)
+public enum ScreenCorner
 {
-    public static StripLayout Default => new(true, null, null);
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight
+}
+
+public enum StripTone
+{
+    Auto,
+    Subtle,
+    Bright
+}
+
+internal sealed class StripLayout
+{
+    public bool Docked { get; init; } = true;
+    public double? Left { get; init; }
+    public double? Top { get; init; }
+    public StripTone Tone { get; init; } = StripTone.Auto;
+
+    public static StripLayout Default => new();
 }
 
 internal static class LayoutStore

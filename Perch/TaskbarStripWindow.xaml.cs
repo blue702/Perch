@@ -30,7 +30,6 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private readonly DispatcherTimer _positionTimer;
     private readonly ContextMenu _menu;
     private readonly MenuItem _startupItem;
-    private readonly MenuItem _placementItem;
     private bool _disposed;
     private bool _zOrderCheckQueued;
     private IntPtr _hookedTaskbar;
@@ -42,6 +41,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private bool _docked;
     private double? _floatingLeft;
     private double? _floatingTop;
+    private StripTone _tone;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -57,16 +57,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private double _dragDpiScaleX = 1;
     private double _dragDpiScaleY = 1;
     private Rect _dragWorkArea;
-    private IntPtr _menuMouseHook;
-    private LowLevelMouseProc? _menuMouseProc;
-    private NativeRect _menuScreenRect;
+    private readonly MenuItem _dockItem;
+    private readonly MenuItem[] _toneItems;
+    private readonly ContextMenuDismissal _menuDismissal;
     private IntPtr _dockedMouseHook;
     private LowLevelMouseProc? _dockedMouseProc;
-    private bool _dockedPointerDown;
-    private bool _dockedDragging;
-    private NativePoint _dockedDragStart;
-    private double _dockedDragStartLeft;
-    private double _dockedDragStartTop;
+    private bool _dockedClickPending;
+    private bool _dockedRightClickPending;
 
     internal TaskbarStripWindow(MainWindow owner, MainViewModel viewModel)
     {
@@ -74,6 +71,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _docked = layout.Docked;
         _floatingLeft = layout.Left;
         _floatingTop = layout.Top;
+        _tone = layout.Tone;
 
         InitializeComponent();
         _owner = owner;
@@ -92,12 +90,14 @@ public partial class TaskbarStripWindow : Window, IDisposable
             _menu!.IsOpen = false;
             _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
         };
-        _placementItem = new MenuItem { Header = "浮动到任意位置" };
-        _placementItem.Click += (_, _) =>
+        _dockItem = CreateItem("停靠到任务栏", (_, _) => DockToTaskbar());
+        _toneItems = new[]
         {
-            _menu!.IsOpen = false;
-            ToggleDocking();
+            CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
+            CreateToneItem("样式：始终淡雅", StripTone.Subtle),
+            CreateToneItem("样式：始终明亮", StripTone.Bright)
         };
+
         _winEventDelegate = OnWinEvent;
 
         _menu = new ContextMenu
@@ -109,7 +109,17 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanel()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
-        _menu.Items.Add(_placementItem);
+        _menu.Items.Add(_dockItem);
+        _menu.Items.Add(CreateCornerItem("移动到左上角", ScreenCorner.TopLeft));
+        _menu.Items.Add(CreateCornerItem("移动到右上角", ScreenCorner.TopRight));
+        _menu.Items.Add(CreateCornerItem("移动到左下角", ScreenCorner.BottomLeft));
+        _menu.Items.Add(CreateCornerItem("移动到右下角", ScreenCorner.BottomRight));
+        _menu.Items.Add(new Separator());
+        foreach (var item in _toneItems)
+        {
+            _menu.Items.Add(item);
+        }
+
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -118,14 +128,17 @@ public partial class TaskbarStripWindow : Window, IDisposable
         {
             _owner.OnStripMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
-            _placementItem.Header = _docked ? "浮动到任意位置" : "停靠到任务栏";
-            Dispatcher.BeginInvoke(InstallMenuDismissHook, DispatcherPriority.Loaded);
+            _dockItem.Visibility = _docked ? Visibility.Collapsed : Visibility.Visible;
+            for (var index = 0; index < _toneItems.Length; index++)
+            {
+                _toneItems[index].IsChecked = (StripTone)index == _tone;
+            }
         };
         _menu.Closed += (_, _) =>
         {
-            UninstallMenuDismissHook();
             _owner.OnStripMenuClosed();
         };
+        _menuDismissal = new ContextMenuDismissal(_menu);
 
         _positionTimer = new DispatcherTimer
         {
@@ -203,33 +216,61 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _startupItem.IsChecked = enabled;
     }
 
-    public void ToggleDocking()
+    public StripTone Tone => _tone;
+
+    public void MoveToScreen(ScreenCorner corner)
     {
-        if (_docked)
-        {
-            _docked = false;
-            ApplySurfaceStyle();
-            UpdateLayout();
-            PlaceFloating(_floatingLeft, _floatingTop);
-            SaveLayout();
-        }
-        else
-        {
-            DockToTaskbar();
-        }
+        _dragMoveTimer.Stop();
+        _dragStyle = false;
+        _pointerDown = false;
+        _docked = false;
+        ApplySurfaceStyle();
+        UpdateLayout();
+        var area = SystemParameters.WorkArea;
+        var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
+        var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
+        const double margin = 16;
+
+        Left = corner is ScreenCorner.TopLeft or ScreenCorner.BottomLeft
+            ? area.Left + margin
+            : area.Right - stripWidth - margin;
+        Top = corner is ScreenCorner.TopLeft or ScreenCorner.TopRight
+            ? area.Top + margin
+            : area.Bottom - stripHeight - margin;
+        _floatingLeft = Left;
+        _floatingTop = Top;
+        SaveLayout();
+    }
+
+    public void SetTone(StripTone tone)
+    {
+        _tone = tone;
+        ApplySurfaceStyle();
+        SaveLayout();
     }
 
     private void ApplySurfaceStyle()
     {
         var style = _dragStyle
             ? "DraggingSurfaceStyle"
-            : _docked ? "DockedSurfaceStyle" : "FloatingSurfaceStyle";
+            : _docked
+                ? "DockedSurfaceStyle"
+                : _tone switch
+                {
+                    StripTone.Subtle => "FloatingSubtleStyle",
+                    StripTone.Bright => "FloatingBrightStyle",
+                    _ => "FloatingAutoStyle"
+                };
         StripRoot.Style = (Style)FindResource(style);
     }
 
     private void BeginDragVisuals()
     {
-        _docked = false;
+        if (_docked)
+        {
+            return;
+        }
+
         _dragStyle = true;
         ApplySurfaceStyle();
         var dpi = VisualTreeHelper.GetDpi(this);
@@ -270,8 +311,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             return;
         }
 
-        // Move the HWND directly. Updating Window.Left/Top for every mouse
-        // sample forces a WPF property/layout round-trip and visibly stutters.
+        // Move the HWND directly; updating Window.Left/Top per sample stutters.
         SetWindowPos(
             handle, IntPtr.Zero,
             (int)Math.Round(_dragCurrentLeft * _dragDpiScaleX),
@@ -350,87 +390,20 @@ public partial class TaskbarStripWindow : Window, IDisposable
         return item;
     }
 
-    private void InstallMenuDismissHook()
+    private MenuItem CreateCornerItem(string header, ScreenCorner corner)
     {
-        UninstallMenuDismissHook();
-        if (_disposed || !_menu.IsOpen)
-        {
-            return;
-        }
-
-        _menuScreenRect = GetMenuScreenRect();
-        _menuMouseProc ??= MenuMouseHook;
-        _menuMouseHook = SetWindowsHookEx(WhMouseLl, _menuMouseProc, GetModuleHandle(null), 0);
-        if (_menuMouseHook == IntPtr.Zero)
-        {
-            _menuMouseHook = SetWindowsHookEx(WhMouseLl, _menuMouseProc, IntPtr.Zero, 0);
-        }
+        return CreateItem(header, (_, _) => MoveToScreen(corner));
     }
 
-    private void UninstallMenuDismissHook()
+    private MenuItem CreateToneItem(string header, StripTone tone)
     {
-        if (_menuMouseHook == IntPtr.Zero)
+        var item = new MenuItem { Header = header, IsCheckable = true };
+        item.Click += (_, _) =>
         {
-            return;
-        }
-
-        UnhookWindowsHookEx(_menuMouseHook);
-        _menuMouseHook = IntPtr.Zero;
-    }
-
-    private NativeRect GetMenuScreenRect()
-    {
-        if (PresentationSource.FromVisual(_menu) is HwndSource source &&
-            source.Handle != IntPtr.Zero &&
-            GetWindowRect(source.Handle, out var rect))
-        {
-            return rect;
-        }
-
-        try
-        {
-            var origin = _menu.PointToScreen(new Point(0, 0));
-            var end = _menu.PointToScreen(new Point(
-                Math.Max(1, _menu.ActualWidth),
-                Math.Max(1, _menu.ActualHeight)));
-            return new NativeRect
-            {
-                Left = (int)origin.X,
-                Top = (int)origin.Y,
-                Right = (int)end.X,
-                Bottom = (int)end.Y
-            };
-        }
-        catch
-        {
-            return default;
-        }
-    }
-
-    private IntPtr MenuMouseHook(int nCode, IntPtr wParam, IntPtr lParam)
-    {
-        if (nCode >= 0 && _menu.IsOpen && IsMenuDismissClick(wParam))
-        {
-            var info = Marshal.PtrToStructure<LowLevelMouseInfo>(lParam);
-            if (_menuScreenRect.Right > _menuScreenRect.Left &&
-                !PtInRect(ref _menuScreenRect, info.Point))
-            {
-                Dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() =>
-                {
-                    if (!_disposed && _menu.IsOpen)
-                    {
-                        _menu.IsOpen = false;
-                    }
-                }));
-            }
-        }
-
-        return CallNextHookEx(_menuMouseHook, nCode, wParam, lParam);
-    }
-
-    private static bool IsMenuDismissClick(IntPtr wParam)
-    {
-        return wParam.ToInt64() is 0x0201 or 0x0204 or 0x0207 or 0x020B or 0x020C;
+            _menu.IsOpen = false;
+            SetTone(tone);
+        };
+        return item;
     }
 
     private void InstallDockedInputHook()
@@ -467,40 +440,25 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         var message = wParam.ToInt64();
-        var info = Marshal.PtrToStructure<LowLevelMouseInfo>(lParam);
-
-        if (_dockedPointerDown)
+        if (_dockedRightClickPending)
         {
-            if (message == WmMouseMove)
+            if (message == WmRightButtonUp)
             {
-                var dx = info.Point.X - _dockedDragStart.X;
-                var dy = info.Point.Y - _dockedDragStart.Y;
-                if (!_dockedDragging && (Math.Abs(dx) > 4 || Math.Abs(dy) > 4))
-                {
-                    _dockedDragging = true;
-                    BeginDragVisuals();
-                    _owner.HidePanel();
-                }
-
-                if (_dockedDragging)
-                {
-                    var left = _dockedDragStartLeft + dx / _dragDpiScaleX;
-                    var top = _dockedDragStartTop + dy / _dragDpiScaleY;
-                    QueueDragMove(left, top);
-                }
-
+                _dockedRightClickPending = false;
+                OpenContextMenu();
                 return new IntPtr(1);
             }
 
+            return CallNextHookEx(_dockedMouseHook, nCode, wParam, lParam);
+        }
+
+        if (_dockedClickPending)
+        {
             if (message == WmLeftButtonUp)
             {
-                _dockedPointerDown = false;
-                if (_dockedDragging)
-                {
-                    _dockedDragging = false;
-                    EndDragVisuals();
-                }
-                else
+                _dockedClickPending = false;
+                var info = Marshal.PtrToStructure<LowLevelMouseInfo>(lParam);
+                if (IsPointInsideStrip(info.Point))
                 {
                     _owner.ToggleFromStrip();
                 }
@@ -511,24 +469,40 @@ public partial class TaskbarStripWindow : Window, IDisposable
             return CallNextHookEx(_dockedMouseHook, nCode, wParam, lParam);
         }
 
-        if (!_docked || _menu.IsOpen || !IsVisible || ActualWidth <= 1 ||
-            message != WmLeftButtonDown)
+        if (!_docked || _menu.IsOpen || !IsVisible || ActualWidth <= 1)
         {
             return CallNextHookEx(_dockedMouseHook, nCode, wParam, lParam);
         }
 
-        if (IsPointInsideStrip(info.Point) &&
-            (IsTaskbarCoveringPoint(info.Point) || IsOwnStripAtPoint(info.Point)))
+        if (message != WmLeftButtonDown && message != WmRightButtonDown)
         {
-            _dockedPointerDown = true;
-            _dockedDragging = false;
-            _dockedDragStart = info.Point;
-            _dockedDragStartLeft = Left;
-            _dockedDragStartTop = Top;
+            return CallNextHookEx(_dockedMouseHook, nCode, wParam, lParam);
+        }
+
+        var down = Marshal.PtrToStructure<LowLevelMouseInfo>(lParam);
+        if (IsPointInsideStrip(down.Point) && IsTaskbarCoveringPoint(down.Point))
+        {
+            if (message == WmLeftButtonDown)
+            {
+                _dockedClickPending = true;
+            }
+            else
+            {
+                _dockedRightClickPending = true;
+            }
+
             return new IntPtr(1);
         }
 
         return CallNextHookEx(_dockedMouseHook, nCode, wParam, lParam);
+    }
+
+    private void OpenContextMenu()
+    {
+        _startupItem.IsChecked = _owner.AutoStartEnabled;
+        _menu.PlacementTarget = StripRoot;
+        _menu.Placement = PlacementMode.MousePoint;
+        _menu.IsOpen = true;
     }
 
     private bool IsPointInsideStrip(NativePoint point)
@@ -561,18 +535,6 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         var name = className.ToString();
         return name is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd";
-    }
-
-    private bool IsOwnStripAtPoint(NativePoint point)
-    {
-        var handle = new WindowInteropHelper(this).Handle;
-        if (handle == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        var hit = WindowFromPoint(point);
-        return hit == handle || GetAncestor(hit, GaRoot) == handle;
     }
 
     private void PositionOnTaskbar()
@@ -687,7 +649,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
     }
 
-    private void DockToTaskbar()
+    public void DockToTaskbar()
     {
         _dragMoveTimer.Stop();
         _dragStyle = false;
@@ -705,7 +667,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void SaveLayout()
     {
-        LayoutStore.Save(new StripLayout(_docked, _floatingLeft, _floatingTop));
+        LayoutStore.Save(new StripLayout
+        {
+            Docked = _docked,
+            Left = _floatingLeft,
+            Top = _floatingTop,
+            Tone = _tone
+        });
     }
 
     /// <summary>
@@ -930,7 +898,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Left)
+        if (e.ChangedButton != MouseButton.Left || _docked)
         {
             return;
         }
@@ -946,7 +914,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void Root_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!_pointerDown)
+        if (!_pointerDown || _docked)
         {
             return;
         }
@@ -980,14 +948,23 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void Root_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton != MouseButton.Left || !_pointerDown)
+        if (e.ChangedButton != MouseButton.Left)
         {
             return;
         }
 
+        e.Handled = true;
+        if (!_pointerDown)
+        {
+            _owner.ToggleFromStrip();
+            return;
+        }
+
         _pointerDown = false;
-        StripRoot.ReleaseMouseCapture();
-        StripRoot.Cursor = Cursors.Hand;
+        if (StripRoot.IsMouseCaptured)
+        {
+            StripRoot.ReleaseMouseCapture();
+        }
 
         if (_dragging)
         {
@@ -998,8 +975,6 @@ public partial class TaskbarStripWindow : Window, IDisposable
         {
             _owner.ToggleFromStrip();
         }
-
-        e.Handled = true;
     }
 
     private void Root_LostMouseCapture(object sender, MouseEventArgs e)
@@ -1036,11 +1011,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         e.Handled = true;
-        _startupItem.IsChecked = _owner.AutoStartEnabled;
-        _placementItem.Header = _docked ? "浮动到任意位置" : "停靠到任务栏";
-        _menu.PlacementTarget = StripRoot;
-        _menu.Placement = PlacementMode.MousePoint;
-        _menu.IsOpen = true;
+        OpenContextMenu();
     }
 
     public void Dispose()
@@ -1052,8 +1023,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         _disposed = true;
         UninstallWinEventHooks();
-        UninstallMenuDismissHook();
         UninstallDockedInputHook();
+        _menuDismissal.Dispose();
         _windowSource?.RemoveHook(WindowProc);
         _windowSource = null;
         _positionTimer.Stop();
@@ -1146,9 +1117,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
     }
 
     private const int WhMouseLl = 14;
-    private const long WmMouseMove = 0x0200;
     private const long WmLeftButtonDown = 0x0201;
     private const long WmLeftButtonUp = 0x0202;
+    private const long WmRightButtonDown = 0x0204;
+    private const long WmRightButtonUp = 0x0205;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(

@@ -86,7 +86,7 @@ internal sealed class MainViewModel : ObservableObject
         TooltipText = string.Join(Environment.NewLine, Devices.Select(d =>
             $"{d.Name}  {(d.HasBattery ? d.PercentText + "%" : "—")}  ·  {d.StatusText}"))
             + Environment.NewLine + Environment.NewLine
-            + "单击打开面板 · 按住拖动可放到任意位置 · 右键打开菜单";
+            + "单击打开面板 · 右键菜单调整位置和样式 · 浮动时可拖动";
         IsRefreshing = false;
     }
 

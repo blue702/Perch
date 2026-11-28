@@ -65,9 +65,21 @@ public partial class MainWindow : Window
 
     public bool StripIsFloating => _strip.IsFloating;
 
-    public void ToggleStripPlacement()
+    public StripTone CurrentStripTone => _strip.Tone;
+
+    public void MoveStripToScreen(ScreenCorner corner)
     {
-        _strip.ToggleDocking();
+        _strip.MoveToScreen(corner);
+    }
+
+    public void DockStrip()
+    {
+        _strip.DockToTaskbar();
+    }
+
+    public void SetStripTone(StripTone tone)
+    {
+        _strip.SetTone(tone);
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
