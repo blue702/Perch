@@ -229,7 +229,7 @@ public partial class MainWindow : Window
         var area = SystemParameters.WorkArea;
         var width = ActualWidth > 1 ? ActualWidth : Width;
         var height = ActualHeight > 1 ? ActualHeight : 420;
-        var stripWidth = _strip.ActualWidth > 1 ? _strip.ActualWidth : _strip.Width;
+        var stripWidth = _strip.ActualWidth > 1 ? _strip.ActualWidth : 186;
         var stripHeight = _strip.ActualHeight > 1 ? _strip.ActualHeight : _strip.Height;
 
         var left = _strip.Left;

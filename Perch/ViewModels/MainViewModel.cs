@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Perch.Models;
 
 namespace Perch.ViewModels;
@@ -19,9 +20,18 @@ internal sealed class MainViewModel : ObservableObject
             new(DeviceKind.Mouse, "Delux 鼠标", "2.4G · 无线鼠标"),
             new(DeviceKind.Controller, "Xbox 手柄", "蓝牙 · 无线控制器")
         };
+
+        foreach (var device in Devices)
+        {
+            device.PropertyChanged += OnDevicePropertyChanged;
+        }
+
+        RebuildStripItems();
     }
 
     public ObservableCollection<DeviceCardViewModel> Devices { get; }
+
+    public ObservableCollection<StripDeviceItem> StripItems { get; } = new();
 
     public string SummaryText
     {
@@ -76,7 +86,43 @@ internal sealed class MainViewModel : ObservableObject
         TooltipText = string.Join(Environment.NewLine, Devices.Select(d =>
             $"{d.Name}  {(d.HasBattery ? d.PercentText + "%" : "—")}  ·  {d.StatusText}"))
             + Environment.NewLine + Environment.NewLine
-            + "单击打开面板 · 按住拖动可移到屏幕角落 · 右键打开菜单";
+            + "单击打开面板 · 按住拖动可放到任意位置 · 右键打开菜单";
         IsRefreshing = false;
     }
+
+    private void OnDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DeviceCardViewModel.IsConnected))
+        {
+            RebuildStripItems();
+        }
+    }
+
+    private void RebuildStripItems()
+    {
+        var visible = Devices.Where(d => d.IsConnected).ToList();
+        if (StripItems.Count == visible.Count &&
+            StripItems.Select(item => item.Device).SequenceEqual(visible))
+        {
+            return;
+        }
+
+        StripItems.Clear();
+        for (var index = 0; index < visible.Count; index++)
+        {
+            StripItems.Add(new StripDeviceItem(visible[index], index > 0));
+        }
+    }
+}
+
+internal sealed class StripDeviceItem
+{
+    public StripDeviceItem(DeviceCardViewModel device, bool showLeadingSeparator)
+    {
+        Device = device;
+        ShowLeadingSeparator = showLeadingSeparator;
+    }
+
+    public DeviceCardViewModel Device { get; }
+    public bool ShowLeadingSeparator { get; }
 }

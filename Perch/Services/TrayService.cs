@@ -59,7 +59,7 @@ internal sealed class TrayService : IDisposable
         {
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
-            _placementItem.Header = _owner.StripIsFloating ? "停靠到任务栏" : "浮动到屏幕角落";
+            _placementItem.Header = _owner.StripIsFloating ? "停靠到任务栏" : "浮动到任意位置";
         };
         _menu.Closed += (_, _) => _owner.OnTrayMenuClosed();
     }
