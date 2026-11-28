@@ -48,6 +48,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private bool _screenShadow;
     private bool _screenBackdrop;
     private bool _hideOnFullscreen;
+    private bool _lightTheme = true;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -97,7 +98,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         InitializeComponent();
         _taskbarShadowEffect = CreateShadowEffect(10, 2, 0.30);
         _screenShadowEffect = CreateShadowEffect(12, 3, 0.40);
-        _screenBackdropBrush = new SolidColorBrush(Color.FromArgb(0xD8, 244, 246, 248));
+        _screenBackdropBrush = new SolidColorBrush(Color.FromArgb(0xB8, 18, 22, 28));
         _screenBackdropBrush.Freeze();
         _owner = owner;
         DataContext = viewModel;
@@ -446,6 +447,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
         {
             StripRoot.ClearValue(Border.BackgroundProperty);
         }
+
+        ApplyPalette();
     }
 
     private void BeginDragVisuals()
@@ -536,14 +539,32 @@ public partial class TaskbarStripWindow : Window, IDisposable
             // Registry access is best-effort; light taskbar is the common case.
         }
 
-        SetBrush("StripIconBrush", light ? Color.FromRgb(89, 101, 99) : Color.FromRgb(174, 185, 182));
-        SetBrush("StripUnitBrush", light ? Color.FromRgb(107, 119, 117) : Color.FromRgb(174, 185, 182));
-        SetBrush("StripValueHighBrush", light ? Color.FromRgb(15, 123, 95) : Color.FromRgb(74, 222, 128));
-        SetBrush("StripValueMediumBrush", light ? Color.FromRgb(184, 134, 11) : Color.FromRgb(251, 191, 36));
-        SetBrush("StripValueLowBrush", light ? Color.FromRgb(192, 57, 43) : Color.FromRgb(251, 113, 133));
-        SetBrush("StripValueUnknownBrush", light ? Color.FromRgb(122, 134, 132) : Color.FromRgb(148, 163, 184));
-        SetBrush("StripSeparatorBrush", light ? Color.FromArgb(38, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
-        SetBrush("StripHoverBrush", light ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
+        _lightTheme = light;
+        ApplyPalette();
+    }
+
+    private void ApplyPalette()
+    {
+        if (!_docked && _screenBackdrop)
+        {
+            SetBrush("StripIconBrush", Color.FromRgb(226, 232, 240));
+            SetBrush("StripUnitBrush", Color.FromRgb(203, 213, 225));
+            SetBrush("StripValueHighBrush", Color.FromRgb(110, 231, 183));
+            SetBrush("StripValueMediumBrush", Color.FromRgb(250, 204, 21));
+            SetBrush("StripValueLowBrush", Color.FromRgb(252, 165, 165));
+            SetBrush("StripValueUnknownBrush", Color.FromRgb(148, 163, 184));
+            SetBrush("StripSeparatorBrush", Color.FromArgb(64, 255, 255, 255));
+            return;
+        }
+
+        SetBrush("StripIconBrush", _lightTheme ? Color.FromRgb(89, 101, 99) : Color.FromRgb(174, 185, 182));
+        SetBrush("StripUnitBrush", _lightTheme ? Color.FromRgb(107, 119, 117) : Color.FromRgb(174, 185, 182));
+        SetBrush("StripValueHighBrush", _lightTheme ? Color.FromRgb(15, 123, 95) : Color.FromRgb(74, 222, 128));
+        SetBrush("StripValueMediumBrush", _lightTheme ? Color.FromRgb(184, 134, 11) : Color.FromRgb(251, 191, 36));
+        SetBrush("StripValueLowBrush", _lightTheme ? Color.FromRgb(192, 57, 43) : Color.FromRgb(251, 113, 133));
+        SetBrush("StripValueUnknownBrush", _lightTheme ? Color.FromRgb(122, 134, 132) : Color.FromRgb(148, 163, 184));
+        SetBrush("StripSeparatorBrush", _lightTheme ? Color.FromArgb(38, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
+        SetBrush("StripHoverBrush", _lightTheme ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
     }
 
     private void SetBrush(string key, Color color)
