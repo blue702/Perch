@@ -6,13 +6,62 @@
 
 ![任务栏常驻电量条](docs/taskbar-strip.png)
 
-## 支持设备
+## 支持设备与兼容性
+
+### 已实际验证
 
 | 设备 | 读取方式 | 电量精度 |
 | --- | --- | --- |
 | **VGN V98 Pro**（VID `320F`；PID `5055` 有线 / `5088` 2.4G 接收器） | 键盘接收器的 HID 电量查询 | 1% |
-| **Delux 2.4G 鼠标**（VID `1D57` / PID `FA65`，8K 接收器） | 接收器主动推送的 HID 电量报文 | 1% |
-| **Xbox 无线控制器**（蓝牙 LE / USB） | Windows PnP 连接状态与蓝牙电量属性，XInput 补充 | 1% |
+| **Delux M900 Pro**（VID `1D57` / PID `FA65`，8K 接收器） | 接收器主动推送的 HID 电量报文 | 1% |
+| **Xbox Series X\|S 无线控制器**（蓝牙 LE / USB） | Windows PnP 连接状态与蓝牙电量属性，XInput 补充 | 蓝牙 PnP 1%；XInput 为档位近似 |
+
+当前验证组合：**VGN V98 Pro + Delux M900 Pro + Xbox Series X|S 无线控制器**。
+
+### 理论兼容设备
+
+以下型号与当前协议族一致，但未在 Perch 中逐台验证。同一 VID/PID 也可能因固件、接收器版本或设备批次而不响应。
+
+#### VGN / VXE / Evision 键盘（`320F:5055` / `320F:5088`）
+
+| 型号 | 说明 |
+| --- | --- |
+| VGN V98 Pro V2 | 同一接收器协议族 |
+| VGN S99 | 同一接收器协议族 |
+| VGN N75 Pro | 同一接收器协议族 |
+| VXE75 / VXE75 V2 | 同一接收器协议族；VXE75 有第三方项目确认 |
+| VXE V87 | 同一接收器协议族 |
+| ATK V75X | 同协议族的其他品牌键盘 |
+| Feker Alice80 等 “Wireless Gaming Keyboard” | 同一 Evision 接收器，需实际测试 |
+
+注意：`320F:5088` 不是万能 ID。公开资料中 RAINY 75 PRO、AJAZZ AK966 也使用该接收器，但不会响应已知的 VGN 电量查询，因此不能算支持。
+
+VGN 的鼠标不走这套键盘协议（例如 Dragonfly 系列使用 `3554` / `391D` 等接收器），当前版本不支持。
+
+#### Delux / `1D57:FA65` 接收器
+
+| 型号 | 说明 |
+| --- | --- |
+| **Delux M900 Pro** | 当前验证型号 |
+| Inphic IN10 / IN10R MAX | 同一 `FA65` 接收器；Perch 会显示为「Delux 鼠标」 |
+| Attack Shark X8 PRO | 同一 `FA65` 8K 接收器；若报文一致，理论上可读 |
+
+当前代码不校验鼠标型号，只按接收器和五字节报文过滤，所以同一接收器上的其他鼠标也可能工作；但 **其他 Delux 型号、其他接收器或更换为 Nordic 接收器的新批次不保证支持**。
+
+#### Xbox 控制器
+
+| 型号 | 说明 |
+| --- | --- |
+| **Xbox Series X\|S 无线控制器** | 当前验证型号；蓝牙 LE PnP 可读精确电量 |
+| Xbox One S 无线控制器（1708） | 蓝牙 PnP 理论支持 |
+| Xbox Elite Wireless Controller Series 2 | 蓝牙 / XInput 理论支持，精度取决于 PnP |
+| Xbox One 初代控制器（1537/1697） | 通常通过 USB 或 Xbox 无线适配器走 XInput，只有档位电量 |
+| Xbox 360 无线控制器 | 通过 Xbox 360 无线接收器走 XInput，只有档位电量 |
+| 第三方 XInput 手柄 | 可能被识别为「Xbox 手柄」，电量取决于设备是否暴露 XInput 电量 |
+
+Xbox 的精确电量来自蓝牙 LE PnP 属性；XInput 只能提供空 / 低 / 中 / 满四档。没有电池的有线手柄只能判断连接，不能给出可靠百分比。
+
+DualSense、DualShock、Switch Pro 等非 XInput 原生手柄不在当前支持范围内。
 
 完整面板采用 Windows 11 浅色卡片风格：柔和渐变背景、白色圆角卡片、深色文字与 Fluent 控件；任务栏电量条采用极简样式：默认无底色、悬停时轻微底色、单色线性图标、极细分隔线，并跟随 Windows 明暗主题切换颜色。
 
@@ -115,7 +164,7 @@ dotnet publish -c Release -o ..\dist
 - Windows 11 已移除传统 DeskBand 任务栏插件支持，因此电量条是一个贴合任务栏、紧邻通知区域的常驻浮层，而不是 Explorer 内置控件。它会跟随主屏任务栏，但不会改变任务栏本身的布局。
 - 打开 WiFi/音量/电池等系统快速设置面板时，Explorer 会把任务栏提升到第三方浮层之上，停靠模式下的电量条会被暂时盖住；浮动模式不受此影响。
 - 浮动模式通过菜单切换四角位置；当前只保存一个全局位置，多显示器下不会按每台屏幕分别记忆。
-- HID 协议来自对具体型号的适配。如果换成其他 VGN 键盘、其他接收器或不同协议版本的设备，可能需要扩展 `VgnProvider` / `DeluxProvider`。
+- HID 协议来自对具体型号的适配。VGN / VXE / Evision 键盘和 Delux M900 Pro 已适配；其他型号即使 VID/PID 相同，也可能因固件或报文差异而无法读取。
 - 只有接收器在位且键盘/鼠标处于可通信状态时才能读到新数值；休眠时会显示上次缓存，而不是伪造实时值。
 - Xbox 手柄的百分比来自 Windows 的蓝牙电量缓存；连接状态则优先使用 PnP / XInput。不同固件/连接方式下，Windows 更新电量的节奏可能略慢于游戏内电量。
 - 面板目前固定显示这三类设备；增加更多设备需要调整界面布局。
@@ -126,6 +175,9 @@ dotnet publish -c Release -o ..\dist
 
 - [JKWTCN/BatteryMonitor](https://github.com/JKWTCN/BatteryMonitor) — VGN / VXE 系列 HID 电量协议（MIT）
 - [alexandrewillame/shark-deck](https://github.com/alexandrewillame/shark-deck) — Beken 8K 接收器报文格式说明
+- [ferloom/Wireless-Device-Battery-Monitor](https://github.com/ferloom/Wireless-Device-Battery-Monitor) — VGN / Delux / Xbox 兼容设备与协议整理
+- [BatteryOnPC 兼容列表](https://batteryonpc.com/compatibility/atk-vxe) — VGN / VXE / ATK 键盘型号
+- [Microsoft XInputGetBatteryInformation](https://learn.microsoft.com/zh-cn/gaming/gdk/docs/reference/input/xinputongameinput/functions/xinputgetbatteryinformation?view=gdk-2610) — Xbox 电量档位定义
 - [muedsa/BluetoothLEBatteryMonitor](https://github.com/muedsa/BluetoothLEBatteryMonitor) — Windows 蓝牙设备电量属性键
 
 ## 隐私
