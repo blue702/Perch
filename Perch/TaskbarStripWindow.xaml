@@ -52,6 +52,12 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="DraggingSurfaceStyle" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
         <SolidColorBrush x:Key="StripIconBrush" Color="#5A6664" />
         <SolidColorBrush x:Key="StripUnitBrush" Color="#64706E" />
         <SolidColorBrush x:Key="StripValueHighBrush" Color="#0F7B5F" />

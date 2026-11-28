@@ -47,6 +47,16 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private Point _dragStartScreen;
     private double _dragStartLeft;
     private double _dragStartTop;
+    private readonly DispatcherTimer _dragMoveTimer;
+    private bool _dragStyle;
+    private bool _dragMovePending;
+    private double _dragPendingLeft;
+    private double _dragPendingTop;
+    private double _dragCurrentLeft;
+    private double _dragCurrentTop;
+    private double _dragDpiScaleX = 1;
+    private double _dragDpiScaleY = 1;
+    private Rect _dragWorkArea;
     private IntPtr _menuMouseHook;
     private LowLevelMouseProc? _menuMouseProc;
     private NativeRect _menuScreenRect;
@@ -138,6 +148,12 @@ public partial class TaskbarStripWindow : Window, IDisposable
             }
         };
 
+        _dragMoveTimer = new DispatcherTimer(DispatcherPriority.Render)
+        {
+            Interval = TimeSpan.FromMilliseconds(8)
+        };
+        _dragMoveTimer.Tick += (_, _) => ApplyPendingDragMove();
+
         SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(this).Handle;
@@ -205,8 +221,76 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void ApplySurfaceStyle()
     {
-        StripRoot.Style = (Style)FindResource(
-            _docked ? "DockedSurfaceStyle" : "FloatingSurfaceStyle");
+        var style = _dragStyle
+            ? "DraggingSurfaceStyle"
+            : _docked ? "DockedSurfaceStyle" : "FloatingSurfaceStyle";
+        StripRoot.Style = (Style)FindResource(style);
+    }
+
+    private void BeginDragVisuals()
+    {
+        _docked = false;
+        _dragStyle = true;
+        ApplySurfaceStyle();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        _dragDpiScaleX = dpi.DpiScaleX;
+        _dragDpiScaleY = dpi.DpiScaleY;
+        _dragWorkArea = SystemParameters.WorkArea;
+        _dragCurrentLeft = Left;
+        _dragCurrentTop = Top;
+        _dragMovePending = false;
+        _dragMoveTimer.Start();
+        StripRoot.Cursor = Cursors.SizeAll;
+    }
+
+    private void QueueDragMove(double left, double top)
+    {
+        var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
+        var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
+        _dragPendingLeft = Math.Clamp(left, _dragWorkArea.Left,
+            Math.Max(_dragWorkArea.Left, _dragWorkArea.Right - stripWidth));
+        _dragPendingTop = Math.Clamp(top, _dragWorkArea.Top,
+            Math.Max(_dragWorkArea.Top, _dragWorkArea.Bottom - stripHeight));
+        _dragMovePending = true;
+    }
+
+    private void ApplyPendingDragMove()
+    {
+        if (!_dragMovePending)
+        {
+            return;
+        }
+
+        _dragMovePending = false;
+        _dragCurrentLeft = _dragPendingLeft;
+        _dragCurrentTop = _dragPendingTop;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // Move the HWND directly. Updating Window.Left/Top for every mouse
+        // sample forces a WPF property/layout round-trip and visibly stutters.
+        SetWindowPos(
+            handle, IntPtr.Zero,
+            (int)Math.Round(_dragCurrentLeft * _dragDpiScaleX),
+            (int)Math.Round(_dragCurrentTop * _dragDpiScaleY),
+            0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
+    }
+
+    private void EndDragVisuals()
+    {
+        _dragMoveTimer.Stop();
+        ApplyPendingDragMove();
+        _dragStyle = false;
+        ApplySurfaceStyle();
+        StripRoot.Cursor = Cursors.Hand;
+        Left = _dragCurrentLeft;
+        Top = _dragCurrentTop;
+        _floatingLeft = Left;
+        _floatingTop = Top;
+        SaveLayout();
     }
 
     private void ApplyTheme()
@@ -394,26 +478,15 @@ public partial class TaskbarStripWindow : Window, IDisposable
                 if (!_dockedDragging && (Math.Abs(dx) > 4 || Math.Abs(dy) > 4))
                 {
                     _dockedDragging = true;
-                    if (_docked)
-                    {
-                        DetachFromTaskbar();
-                    }
-
+                    BeginDragVisuals();
                     _owner.HidePanel();
                 }
 
                 if (_dockedDragging)
                 {
-                    var dpi = VisualTreeHelper.GetDpi(this);
-                    var area = SystemParameters.WorkArea;
-                    var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
-                    var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
-                    var left = _dockedDragStartLeft + dx / dpi.DpiScaleX;
-                    var top = _dockedDragStartTop + dy / dpi.DpiScaleY;
-                    Left = Math.Clamp(left, area.Left,
-                        Math.Max(area.Left, area.Right - stripWidth));
-                    Top = Math.Clamp(top, area.Top,
-                        Math.Max(area.Top, area.Bottom - stripHeight));
+                    var left = _dockedDragStartLeft + dx / _dragDpiScaleX;
+                    var top = _dockedDragStartTop + dy / _dragDpiScaleY;
+                    QueueDragMove(left, top);
                 }
 
                 return new IntPtr(1);
@@ -425,7 +498,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
                 if (_dockedDragging)
                 {
                     _dockedDragging = false;
-                    SaveFloatingPosition();
+                    EndDragVisuals();
                 }
                 else
                 {
@@ -599,7 +672,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void Root_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!IsVisible || Left < -5000 || Top < -5000)
+        if (_dragStyle || !IsVisible || Left < -5000 || Top < -5000)
         {
             return;
         }
@@ -614,20 +687,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
     }
 
-    private void DetachFromTaskbar()
-    {
-        if (!_docked)
-        {
-            return;
-        }
-
-        _docked = false;
-        ApplySurfaceStyle();
-        StripRoot.Cursor = Cursors.SizeAll;
-    }
-
     private void DockToTaskbar()
     {
+        _dragMoveTimer.Stop();
+        _dragStyle = false;
         _floatingLeft = Left;
         _floatingTop = Top;
         _docked = true;
@@ -637,13 +700,6 @@ public partial class TaskbarStripWindow : Window, IDisposable
         PositionOnTaskbar();
         EnsureWinEventHooks();
         EnsureTaskbarDoesNotCover();
-        SaveLayout();
-    }
-
-    private void SaveFloatingPosition()
-    {
-        _floatingLeft = Left;
-        _floatingTop = Top;
         SaveLayout();
     }
 
@@ -800,7 +856,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void UpdatePresence()
     {
-        if (_disposed || _menu.IsOpen)
+        if (_disposed || _menu.IsOpen || _dragStyle)
         {
             return;
         }
@@ -907,11 +963,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         if (!_dragging && (Math.Abs(deltaX) > 4 || Math.Abs(deltaY) > 4))
         {
             _dragging = true;
-            if (_docked)
-            {
-                DetachFromTaskbar();
-            }
-
+            BeginDragVisuals();
             _owner.HidePanel();
         }
 
@@ -920,14 +972,9 @@ public partial class TaskbarStripWindow : Window, IDisposable
             return;
         }
 
-        var dpi = VisualTreeHelper.GetDpi(this);
-        var area = SystemParameters.WorkArea;
-        var stripWidth = ActualWidth > 1 ? ActualWidth : Width;
-        var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
-        var left = _dragStartLeft + deltaX / dpi.DpiScaleX;
-        var top = _dragStartTop + deltaY / dpi.DpiScaleY;
-        Left = Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - stripWidth));
-        Top = Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - stripHeight));
+        var left = _dragStartLeft + deltaX / _dragDpiScaleX;
+        var top = _dragStartTop + deltaY / _dragDpiScaleY;
+        QueueDragMove(left, top);
         e.Handled = true;
     }
 
@@ -945,7 +992,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         if (_dragging)
         {
             _dragging = false;
-            SaveFloatingPosition();
+            EndDragVisuals();
         }
         else
         {
@@ -971,7 +1018,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         if (_dragging)
         {
             _dragging = false;
-            SaveFloatingPosition();
+            EndDragVisuals();
         }
 
         StripRoot.Cursor = Cursors.Hand;
@@ -1010,6 +1057,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _windowSource?.RemoveHook(WindowProc);
         _windowSource = null;
         _positionTimer.Stop();
+        _dragMoveTimer.Stop();
         if (_menu.IsOpen)
         {
             _menu.IsOpen = false;
@@ -1066,6 +1114,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private static readonly IntPtr HwndTopmost = new(-1);
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
     private const uint SwpNoActivate = 0x0010;
     private const int GaRoot = 2;
     private const uint EventSystemForeground = 0x0003;
