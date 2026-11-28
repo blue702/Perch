@@ -166,10 +166,10 @@
                         <ControlTemplate TargetType="ContextMenu">
                             <Border Background="{StaticResource MenuBackgroundBrush}"
                                     BorderBrush="{StaticResource MenuBorderBrush}" BorderThickness="1"
-                                    CornerRadius="10" Padding="6" MinWidth="190">
+                                    CornerRadius="12" Padding="7" MinWidth="224" MaxWidth="300">
                                 <Border.Effect>
-                                    <DropShadowEffect BlurRadius="22" ShadowDepth="6" Direction="270"
-                                                      Opacity="0.2" Color="#000000" />
+                                    <DropShadowEffect BlurRadius="24" ShadowDepth="7" Direction="270"
+                                                      Opacity="0.22" Color="#000000" />
                                 </Border.Effect>
                                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                             </Border>
@@ -182,12 +182,12 @@
                 <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                 <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
                 <Setter Property="FontSize" Value="12" />
-                <Setter Property="Height" Value="33" />
+                <Setter Property="Height" Value="32" />
                 <Setter Property="OverridesDefaultStyle" Value="True" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="MenuItem">
-                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="6" Padding="10,0">
+                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="7" Padding="11,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="18" />
@@ -197,7 +197,7 @@
                                           Stroke="{StaticResource MintBrush}" StrokeThickness="1.6"
                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Visibility="Collapsed" VerticalAlignment="Center" />
-                                    <ContentPresenter Grid.Column="1" ContentSource="Header"
+                                    <ContentPresenter x:Name="HeaderPresenter" Grid.Column="1" ContentSource="Header"
                                                       VerticalAlignment="Center" RecognizesAccessKey="True" />
                                 </Grid>
                             </Border>
@@ -211,6 +211,19 @@
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.4" />
                                 </Trigger>
+                                <Trigger Property="Tag" Value="Section">
+                                    <Setter TargetName="ItemBorder" Property="Background" Value="Transparent" />
+                                    <Setter TargetName="ItemBorder" Property="Padding" Value="11,8,11,3" />
+                                    <Setter TargetName="CheckGlyph" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="HeaderPresenter" Property="Grid.Column" Value="0" />
+                                    <Setter TargetName="HeaderPresenter" Property="Grid.ColumnSpan" Value="2" />
+                                    <Setter Property="Height" Value="25" />
+                                    <Setter Property="FontSize" Value="10.5" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -222,7 +235,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Separator">
-                            <Border Height="1" Margin="8,5" Background="#10000000" />
+                            <Border Height="1" Margin="9,5" Background="#10000000" />
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>

@@ -59,9 +59,9 @@ internal sealed class TrayService : IDisposable
         _moveToScreenItem = CreateItem("移动到屏幕", (_, _) => _owner.MoveStripToScreen());
         _toneItems = new[]
         {
-            CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
-            CreateToneItem("样式：始终淡雅", StripTone.Subtle),
-            CreateToneItem("样式：始终明亮", StripTone.Bright)
+            CreateToneItem("自动（悬停提亮）", StripTone.Auto),
+            CreateToneItem("淡雅", StripTone.Subtle),
+            CreateToneItem("明亮", StripTone.Bright)
         };
         _taskbarShadowItem = new MenuItem { Header = "任务栏阴影", IsCheckable = true };
         _taskbarShadowItem.Click += (_, _) =>
@@ -90,7 +90,7 @@ internal sealed class TrayService : IDisposable
 
         _moreItem = new MenuItem
         {
-            Header = "更多选项  ›",
+            Header = "更多位置  ›",
             StaysOpenOnClick = true
         };
         _moreCornerItems = new[]
@@ -113,7 +113,7 @@ internal sealed class TrayService : IDisposable
                 item.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
             }
 
-            _moreItem.Header = expand ? "收起选项  ⌃" : "更多选项  ›";
+            _moreItem.Header = expand ? "收起位置  ⌃" : "更多位置  ›";
         };
 
         _menu = new ContextMenu
@@ -125,6 +125,7 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanelFromTray()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(CreateSection("位置"));
         _menu.Items.Add(_moveToScreenItem);
         _menu.Items.Add(_moreItem);
         foreach (var item in _moreCornerItems)
@@ -134,6 +135,7 @@ internal sealed class TrayService : IDisposable
 
         _menu.Items.Add(_dockItem);
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(CreateSection("显示"));
         foreach (var item in _toneItems)
         {
             _menu.Items.Add(item);
@@ -153,7 +155,7 @@ internal sealed class TrayService : IDisposable
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
             _dockItem.Visibility = _owner.StripIsFloating ? Visibility.Visible : Visibility.Collapsed;
-            _moreItem.Header = "更多选项  ›";
+            _moreItem.Header = "更多位置  ›";
             foreach (var item in _moreCornerItems)
             {
                 item.Visibility = Visibility.Collapsed;
@@ -221,6 +223,17 @@ internal sealed class TrayService : IDisposable
     public void RefreshAutoStart(bool enabled)
     {
         _startupItem.IsChecked = enabled;
+    }
+
+    private static MenuItem CreateSection(string header)
+    {
+        return new MenuItem
+        {
+            Header = header,
+            Tag = "Section",
+            Focusable = false,
+            IsHitTestVisible = false
+        };
     }
 
     private MenuItem CreateItem(string header, RoutedEventHandler handler)

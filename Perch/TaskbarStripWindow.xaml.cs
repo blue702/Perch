@@ -121,9 +121,9 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _moveToScreenItem = CreateItem("移动到屏幕", (_, _) => MoveToScreen());
         _toneItems = new[]
         {
-            CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
-            CreateToneItem("样式：始终淡雅", StripTone.Subtle),
-            CreateToneItem("样式：始终明亮", StripTone.Bright)
+            CreateToneItem("自动（悬停提亮）", StripTone.Auto),
+            CreateToneItem("淡雅", StripTone.Subtle),
+            CreateToneItem("明亮", StripTone.Bright)
         };
         _taskbarShadowItem = new MenuItem { Header = "任务栏阴影", IsCheckable = true };
         _taskbarShadowItem.Click += (_, _) =>
@@ -152,7 +152,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         _moreItem = new MenuItem
         {
-            Header = "更多选项  ›",
+            Header = "更多位置  ›",
             StaysOpenOnClick = true
         };
         _moreCornerItems = new[]
@@ -175,7 +175,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
                 item.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
             }
 
-            _moreItem.Header = expand ? "收起选项  ⌃" : "更多选项  ›";
+            _moreItem.Header = expand ? "收起位置  ⌃" : "更多位置  ›";
         };
 
         _winEventDelegate = OnWinEvent;
@@ -189,6 +189,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanel()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(CreateSection("位置"));
         _menu.Items.Add(_moveToScreenItem);
         _menu.Items.Add(_moreItem);
         foreach (var item in _moreCornerItems)
@@ -198,6 +199,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         _menu.Items.Add(_dockItem);
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(CreateSection("显示"));
         foreach (var item in _toneItems)
         {
             _menu.Items.Add(item);
@@ -217,7 +219,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             _owner.OnStripMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
             _dockItem.Visibility = _docked ? Visibility.Collapsed : Visibility.Visible;
-            _moreItem.Header = "更多选项  ›";
+            _moreItem.Header = "更多位置  ›";
             foreach (var item in _moreCornerItems)
             {
                 item.Visibility = Visibility.Collapsed;
@@ -585,6 +587,17 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         return IntPtr.Zero;
+    }
+
+    private static MenuItem CreateSection(string header)
+    {
+        return new MenuItem
+        {
+            Header = header,
+            Tag = "Section",
+            Focusable = false,
+            IsHitTestVisible = false
+        };
     }
 
     private MenuItem CreateItem(string header, RoutedEventHandler handler)
