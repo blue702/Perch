@@ -36,10 +36,15 @@ internal static class TaskbarLocator
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
+    public static IntPtr FindTaskbar()
+    {
+        return FindWindowW("Shell_TrayWnd", null);
+    }
+
     public static bool TryGetRects(out TaskbarRects rects)
     {
         rects = default;
-        var taskbar = FindWindowW("Shell_TrayWnd", null);
+        var taskbar = FindTaskbar();
         if (taskbar == IntPtr.Zero || !IsWindowVisible(taskbar))
         {
             return false;

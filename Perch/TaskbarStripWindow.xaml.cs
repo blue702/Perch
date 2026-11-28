@@ -26,6 +26,12 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private readonly ContextMenu _menu;
     private readonly MenuItem _startupItem;
     private bool _disposed;
+    private bool _zOrderCheckQueued;
+    private IntPtr _hookedTaskbar;
+    private IntPtr _foregroundHook;
+    private IntPtr _taskbarReorderHook;
+    private IntPtr _selfReorderHook;
+    private readonly WinEventDelegate _winEventDelegate;
 
     internal TaskbarStripWindow(MainWindow owner, MainViewModel viewModel)
     {
@@ -39,6 +45,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             IsCheckable = true
         };
         _startupItem.Click += (_, _) => _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
+        _winEventDelegate = OnWinEvent;
 
         _menu = new ContextMenu
         {
@@ -73,8 +80,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
             UpdatePresence();
             if (IsVisible)
             {
+                EnsureWinEventHooks();
                 PositionOnTaskbar();
-                EnsureTopmost();
+                // Fallback only; foreground/reorder hooks usually fix z-order instantly.
+                EnsureTaskbarDoesNotCover();
             }
         };
 
@@ -85,6 +94,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             // Stay out of the foreground so showing/positioning the strip never
             // deactivates the flyout. Mouse input still reaches the strip.
             SetWindowLongPtr(handle, -20, new IntPtr(style | 0x00000080 | 0x08000000));
+            EnsureWinEventHooks();
         };
     }
 
@@ -101,7 +111,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
         Show();
         UpdateLayout();
         PositionOnTaskbar();
-        EnsureTopmost();
+        EnsureWinEventHooks();
+        EnsureTaskbarDoesNotCover();
         Opacity = 1;
         _positionTimer.Start();
     }
@@ -170,21 +181,149 @@ public partial class TaskbarStripWindow : Window, IDisposable
     }
 
     /// <summary>
-    /// Explorer's taskbar is also a topmost window. When it is activated it can
-    /// be raised above our topmost strip, which makes the strip disappear behind
-    /// the taskbar. Re-assert our z-order on a low-frequency timer.
+    /// Explorer's taskbar is also a topmost window and can occasionally be raised
+    /// above our independent strip. A foreground/reorder hook lets us react as soon
+    /// as that happens, instead of visibly polling and raising the strip every second.
     /// </summary>
-    private void EnsureTopmost()
+    private void EnsureTaskbarDoesNotCover()
     {
-        var handle = new WindowInteropHelper(this).Handle;
-        if (handle == IntPtr.Zero)
+        if (_disposed || !IsVisible)
         {
             return;
         }
 
-        SetWindowPos(
-            handle, HwndTopmost, 0, 0, 0, 0,
-            SwpNoMove | SwpNoSize | SwpNoActivate);
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero || !GetWindowRect(handle, out var rect))
+        {
+            return;
+        }
+
+        var point = new NativePoint
+        {
+            X = (rect.Left + rect.Right) / 2,
+            Y = (rect.Top + rect.Bottom) / 2
+        };
+        var hit = WindowFromPoint(point);
+        if (hit == IntPtr.Zero || hit == handle)
+        {
+            return;
+        }
+
+        var root = GetAncestor(hit, GaRoot);
+        if (root == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var className = new StringBuilder(256);
+        if (GetClassNameW(root, className, className.Capacity) > 0)
+        {
+            var name = className.ToString();
+            if (name is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+            {
+                SetWindowPos(
+                    handle, HwndTopmost, 0, 0, 0, 0,
+                    SwpNoMove | SwpNoSize | SwpNoActivate);
+            }
+        }
+    }
+
+    private void EnsureWinEventHooks()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var taskbar = TaskbarLocator.FindTaskbar();
+        if (taskbar == _hookedTaskbar &&
+            (_foregroundHook != IntPtr.Zero || _taskbarReorderHook != IntPtr.Zero || _selfReorderHook != IntPtr.Zero))
+        {
+            return;
+        }
+
+        UninstallWinEventHooks();
+        if (taskbar == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var taskbarThread = GetWindowThreadProcessId(taskbar, out var taskbarProcess);
+        var selfThread = GetWindowThreadProcessId(
+            new WindowInteropHelper(this).Handle, out var selfProcess);
+        _foregroundHook = SetWinEventHook(
+            EventSystemForeground, EventSystemForeground, IntPtr.Zero, _winEventDelegate,
+            0, 0, WineventOutofcontext | WineventSkipownprocess);
+        _taskbarReorderHook = SetWinEventHook(
+            EventObjectReorder, EventObjectReorder, IntPtr.Zero, _winEventDelegate,
+            taskbarProcess, taskbarThread, WineventOutofcontext | WineventSkipownprocess);
+        _selfReorderHook = SetWinEventHook(
+            EventObjectReorder, EventObjectReorder, IntPtr.Zero, _winEventDelegate,
+            selfProcess, selfThread, WineventOutofcontext);
+        _hookedTaskbar = taskbar;
+    }
+
+    private void UninstallWinEventHooks()
+    {
+        if (_foregroundHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(_foregroundHook);
+            _foregroundHook = IntPtr.Zero;
+        }
+
+        if (_taskbarReorderHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(_taskbarReorderHook);
+            _taskbarReorderHook = IntPtr.Zero;
+        }
+
+        if (_selfReorderHook != IntPtr.Zero)
+        {
+            UnhookWinEvent(_selfReorderHook);
+            _selfReorderHook = IntPtr.Zero;
+        }
+
+        _hookedTaskbar = IntPtr.Zero;
+    }
+
+    private void OnWinEvent(
+        IntPtr winEventHook, uint eventType, IntPtr hwnd,
+        int idObject, int idChild, uint threadId, uint eventTime)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (eventType is EventSystemForeground or EventObjectReorder)
+        {
+            QueueZOrderCheck();
+        }
+    }
+
+    private void QueueZOrderCheck()
+    {
+        if (_zOrderCheckQueued || _disposed)
+        {
+            return;
+        }
+
+        _zOrderCheckQueued = true;
+        try
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _zOrderCheckQueued = false;
+                if (!_disposed)
+                {
+                    EnsureTaskbarDoesNotCover();
+                }
+            }), DispatcherPriority.Send);
+        }
+        catch
+        {
+            _zOrderCheckQueued = false;
+        }
     }
 
     private void UpdatePresence()
@@ -287,6 +426,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         _disposed = true;
+        UninstallWinEventHooks();
         _positionTimer.Stop();
         if (_menu.IsOpen)
         {
@@ -345,6 +485,40 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
     private const uint SwpNoActivate = 0x0010;
+    private const int GaRoot = 2;
+    private const uint EventSystemForeground = 0x0003;
+    private const uint EventObjectReorder = 0x8004;
+    private const uint WineventOutofcontext = 0x0000;
+    private const uint WineventSkipownprocess = 0x0002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    private delegate void WinEventDelegate(
+        IntPtr winEventHook, uint eventType, IntPtr hwnd,
+        int idObject, int idChild, uint threadId, uint eventTime);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWinEventHook(
+        uint eventMin, uint eventMax, IntPtr hmodWinEventProc,
+        WinEventDelegate callback, uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(IntPtr winEventHook);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
