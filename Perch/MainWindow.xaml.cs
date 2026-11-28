@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -23,6 +24,7 @@ public partial class MainWindow : Window
     private readonly TaskbarStripWindow _strip;
     private readonly TrayService _tray;
     private readonly DispatcherTimer _hideTimer;
+    private readonly DispatcherTimer _trimTimer;
     private bool _allowClose;
     private bool _suppressAutoHide;
     private bool _isHiding;
@@ -40,6 +42,11 @@ public partial class MainWindow : Window
             Interval = TimeSpan.FromMilliseconds(280)
         };
         _hideTimer.Tick += HideTimer_Tick;
+        _trimTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(10)
+        };
+        _trimTimer.Tick += TrimTimer_Tick;
 
         _tray = new TrayService(this);
         _strip = new TaskbarStripWindow(this, _viewModel);
@@ -80,6 +87,7 @@ public partial class MainWindow : Window
 
     public void ShowPanel()
     {
+        _trimTimer.Stop();
         CancelPendingHide();
         if (IsVisible && !_isHiding)
         {
@@ -139,6 +147,8 @@ public partial class MainWindow : Window
             _isHiding = false;
             Root.Opacity = 1;
             SlideTransform.Y = 8;
+            _trimTimer.Stop();
+            _trimTimer.Start();
         };
         Root.BeginAnimation(OpacityProperty, fade);
         SlideTransform.BeginAnimation(TranslateTransform.YProperty,
@@ -210,6 +220,7 @@ public partial class MainWindow : Window
     public void DisposeResources()
     {
         _hideTimer.Stop();
+        _trimTimer.Stop();
         _monitor.SnapshotReady -= Monitor_SnapshotReady;
         _monitor.Dispose();
         _strip.Dispose();
@@ -273,6 +284,30 @@ public partial class MainWindow : Window
         if (!IsActive && IsVisible && !_suppressAutoHide)
         {
             HidePanel();
+        }
+    }
+
+    private void TrimTimer_Tick(object? sender, EventArgs e)
+    {
+        _trimTimer.Stop();
+        if (IsVisible)
+        {
+            return;
+        }
+
+        try
+        {
+            // The panel's WPF surfaces stay committed after Hide(). Once the user
+            // has been idle for a while, return those physical pages to Windows;
+            // they are faulted back in on the next open.
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false, compacting: false);
+            SetProcessWorkingSetSize(
+                Process.GetCurrentProcess().Handle,
+                new IntPtr(-1), new IntPtr(-1));
+        }
+        catch
+        {
+            // Working-set trimming is best-effort.
         }
     }
 
@@ -423,4 +458,9 @@ public partial class MainWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessWorkingSetSize(
+        IntPtr process, IntPtr minimumWorkingSetSize, IntPtr maximumWorkingSetSize);
 }
