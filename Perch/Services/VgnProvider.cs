@@ -30,12 +30,10 @@ internal sealed class VgnProvider
 
     public DeviceReading Read()
     {
-        var found = false;
         var success = false;
         for (var attempt = 0; attempt < 2 && !success; attempt++)
         {
             var result = QueryOnce();
-            found |= result.Found;
             success = result.Success;
             if (success)
             {
@@ -57,17 +55,9 @@ internal sealed class VgnProvider
 
         lock (_gate)
         {
-            if (found)
-            {
-                _connected = true;
-            }
-            else if (!success)
-            {
-                _connected = false;
-            }
-
             var active = _lastSuccess is not null &&
-                         DateTimeOffset.Now - _lastSuccess.Value < TimeSpan.FromSeconds(35);
+                         DateTimeOffset.Now - _lastSuccess.Value < TimeSpan.FromSeconds(20);
+            _connected = success || active;
             return new DeviceReading(
                 DeviceKind.Keyboard,
                 "VGN V98 Pro",

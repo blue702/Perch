@@ -4,7 +4,7 @@ using Perch.Models;
 
 namespace Perch.Services;
 
-internal sealed record XboxPnpInfo(string Name, int? Percent, string? Status);
+internal sealed record XboxPnpInfo(string Name, int? Percent, string? Status, bool IsConnected);
 
 internal sealed record XboxXInputInfo(uint Slot, byte BatteryType, byte BatteryLevel);
 
@@ -43,29 +43,28 @@ internal sealed class XboxProvider
 
         lock (_gate)
         {
-            var percent = pnp?.Percent;
-            if (percent is not null)
-            {
-                _lastPercent = percent;
-                _lastSeen = DateTimeOffset.Now;
-            }
-            else if (xinput is not null)
-            {
-                _lastSeen = DateTimeOffset.Now;
-            }
-
-            var connected = pnp is not null || xinput is not null;
-            var active = xinput is not null || pnp?.Percent is not null;
-            var status = pnp?.Status;
-            var charging = status?.Contains("charging", StringComparison.OrdinalIgnoreCase) == true;
-            var wired = xinput?.BatteryType == 1; // BATTERY_TYPE_WIRED
-
-            if (percent is null && xinput is not null)
+            var pnpConnected = pnp?.IsConnected == true;
+            var connected = pnpConnected || xinput is not null;
+            var percent = pnpConnected ? pnp?.Percent : null;
+            if (percent is null && connected && xinput is not null)
             {
                 percent = CoarsePercent(xinput.BatteryLevel);
             }
 
-            var approximate = pnp?.Percent is null && xinput is not null;
+            if (connected)
+            {
+                _lastSeen = DateTimeOffset.Now;
+                if (percent is not null)
+                {
+                    _lastPercent = percent;
+                }
+            }
+
+            var active = connected;
+            var status = pnpConnected ? pnp?.Status : null;
+            var charging = connected && status?.Contains("charging", StringComparison.OrdinalIgnoreCase) == true;
+            var wired = connected && xinput?.BatteryType == 1; // BATTERY_TYPE_WIRED
+            var approximate = connected && pnp?.Percent is null && xinput is not null;
             var full = charging && percent >= 100;
 
             return new DeviceReading(
@@ -113,6 +112,12 @@ internal static class PnpBatteryReader
     {
         FmtId = new Guid("104EA319-6EE2-4701-BD47-8DDBF425BBE5"),
         Pid = 13
+    };
+
+    private static readonly DevPropKey DeviceConnectedKey = new()
+    {
+        FmtId = new Guid("83DA6326-97A6-4088-9453-A1923F573B29"),
+        Pid = 15
     };
 
     [StructLayout(LayoutKind.Sequential)]
@@ -177,6 +182,7 @@ internal static class PnpBatteryReader
         try
         {
             XboxPnpInfo? fallback = null;
+            XboxPnpInfo? connectedFallback = null;
             for (var index = 0u; ; index++)
             {
                 var info = new SpDevInfoData { CbSize = (uint)Marshal.SizeOf<SpDevInfoData>() };
@@ -216,20 +222,28 @@ internal static class PnpBatteryReader
 
                 var percent = ReadNumericProperty(deviceInfoSet, ref info, BatteryPercentKey);
                 var status = ReadStringProperty(deviceInfoSet, ref info, BatteryStatusKey);
+                var connectedValue = ReadNumericProperty(deviceInfoSet, ref info, DeviceConnectedKey);
+                var isConnected = connectedValue is null || connectedValue != 0;
                 var candidate = new XboxPnpInfo(
                     name,
                     percent is >= 0 and <= 100 ? percent : null,
-                    status);
+                    status,
+                    isConnected);
 
-                if (candidate.Percent is not null)
+                if (candidate.IsConnected)
                 {
-                    return candidate;
+                    if (candidate.Percent is not null)
+                    {
+                        return candidate;
+                    }
+
+                    connectedFallback ??= candidate;
                 }
 
                 fallback ??= candidate;
             }
 
-            return fallback;
+            return connectedFallback ?? fallback;
         }
         finally
         {

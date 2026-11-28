@@ -21,8 +21,7 @@ internal sealed class TrayService : IDisposable
     private readonly MenuItem[] _toneItems;
     private readonly MenuItem _moveToScreenItem;
     private readonly MenuItem _moreItem;
-    private readonly ContextMenu _moreMenu;
-    private readonly ContextMenuDismissal _moreMenuDismissal;
+    private readonly MenuItem[] _moreCornerItems;
     private readonly MenuItem _taskbarShadowItem;
     private readonly MenuItem _screenShadowItem;
     private readonly ContextMenuDismissal _menuDismissal;
@@ -75,24 +74,32 @@ internal sealed class TrayService : IDisposable
             _owner.SetStripScreenShadow(_screenShadowItem.IsChecked);
         };
 
-        _moreMenu = new ContextMenu
+        _moreItem = new MenuItem
         {
-            Placement = PlacementMode.MousePoint,
-            StaysOpen = false,
-            HasDropShadow = true
+            Header = "更多选项  ›",
+            StaysOpenOnClick = true
         };
-        _moreMenu.Items.Add(CreateMoreCornerItem("左上角", ScreenCorner.TopLeft));
-        _moreMenu.Items.Add(CreateMoreCornerItem("右上角", ScreenCorner.TopRight));
-        _moreMenu.Items.Add(CreateMoreCornerItem("左下角", ScreenCorner.BottomLeft));
-        _moreMenu.Items.Add(CreateMoreCornerItem("右下角", ScreenCorner.BottomRight));
-        _moreMenuDismissal = new ContextMenuDismissal(_moreMenu);
-        _moreMenu.Opened += (_, _) => _owner.OnTrayMenuOpened();
-        _moreMenu.Closed += (_, _) => _owner.OnTrayMenuClosed();
-        _moreItem = new MenuItem { Header = "更多选项…" };
+        _moreCornerItems = new[]
+        {
+            CreateMoreCornerItem("左上角", ScreenCorner.TopLeft),
+            CreateMoreCornerItem("右上角", ScreenCorner.TopRight),
+            CreateMoreCornerItem("左下角", ScreenCorner.BottomLeft),
+            CreateMoreCornerItem("右下角", ScreenCorner.BottomRight)
+        };
+        foreach (var item in _moreCornerItems)
+        {
+            item.Visibility = Visibility.Collapsed;
+        }
+
         _moreItem.Click += (_, _) =>
         {
-            _menu!.IsOpen = false;
-            _menu.Dispatcher.BeginInvoke(OpenMoreMenu, DispatcherPriority.Normal);
+            var expand = _moreCornerItems[0].Visibility != Visibility.Visible;
+            foreach (var item in _moreCornerItems)
+            {
+                item.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            _moreItem.Header = expand ? "收起选项  ⌃" : "更多选项  ›";
         };
 
         _menu = new ContextMenu
@@ -105,8 +112,13 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_moveToScreenItem);
-        _menu.Items.Add(_dockItem);
         _menu.Items.Add(_moreItem);
+        foreach (var item in _moreCornerItems)
+        {
+            _menu.Items.Add(item);
+        }
+
+        _menu.Items.Add(_dockItem);
         _menu.Items.Add(new Separator());
         foreach (var item in _toneItems)
         {
@@ -125,6 +137,12 @@ internal sealed class TrayService : IDisposable
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
             _dockItem.Visibility = _owner.StripIsFloating ? Visibility.Visible : Visibility.Collapsed;
+            _moreItem.Header = "更多选项  ›";
+            foreach (var item in _moreCornerItems)
+            {
+                item.Visibility = Visibility.Collapsed;
+            }
+
             _taskbarShadowItem.IsChecked = _owner.StripTaskbarShadow;
             _screenShadowItem.IsChecked = _owner.StripScreenShadow;
             for (var index = 0; index < _toneItems.Length; index++)
@@ -203,22 +221,10 @@ internal sealed class TrayService : IDisposable
         var item = new MenuItem { Header = header };
         item.Click += (_, _) =>
         {
-            _moreMenu.IsOpen = false;
+            _menu.IsOpen = false;
             _owner.MoveStripToScreen(corner);
         };
         return item;
-    }
-
-    private void OpenMoreMenu()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _moreMenu.PlacementTarget = null;
-        _moreMenu.Placement = PlacementMode.MousePoint;
-        _moreMenu.IsOpen = true;
     }
 
     private MenuItem CreateToneItem(string header, StripTone tone)
@@ -289,7 +295,6 @@ internal sealed class TrayService : IDisposable
 
         _disposed = true;
         _menuDismissal.Dispose();
-        _moreMenuDismissal.Dispose();
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
