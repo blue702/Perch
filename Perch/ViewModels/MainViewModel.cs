@@ -7,6 +7,7 @@ internal sealed class MainViewModel : ObservableObject
 {
     private string _summaryText = "正在读取设备…";
     private string _syncText = "准备中";
+    private string _tooltipText = "正在读取外设电量…";
     private bool _autoStart;
     private bool _isRefreshing;
 
@@ -32,6 +33,12 @@ internal sealed class MainViewModel : ObservableObject
     {
         get => _syncText;
         private set => Set(ref _syncText, value);
+    }
+
+    public string TooltipText
+    {
+        get => _tooltipText;
+        private set => Set(ref _tooltipText, value);
     }
 
     public bool AutoStart
@@ -66,6 +73,9 @@ internal sealed class MainViewModel : ObservableObject
 
         var age = DateTimeOffset.Now - snapshot.GeneratedAt;
         SyncText = age < TimeSpan.FromSeconds(6) ? "刚刚同步" : $"{(int)Math.Max(1, age.TotalSeconds)} 秒前同步";
+        TooltipText = string.Join(Environment.NewLine, Devices.Select(d =>
+            $"{d.Name}  {(d.HasBattery ? d.PercentText + "%" : "—")}  ·  {d.StatusText}"))
+            + Environment.NewLine + Environment.NewLine + "单击打开面板，右键打开菜单";
         IsRefreshing = false;
     }
 }

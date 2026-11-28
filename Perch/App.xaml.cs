@@ -120,8 +120,11 @@ public partial class App : Application
 
         try
         {
-            _activationEvent?.Set();
-            _activationThread?.Join(TimeSpan.FromMilliseconds(400));
+            if (_ownsMutex)
+            {
+                _activationEvent?.Set();
+                _activationThread?.Join(TimeSpan.FromMilliseconds(400));
+            }
         }
         catch
         {

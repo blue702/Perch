@@ -20,7 +20,7 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
     private readonly DeviceMonitor _monitor = new();
-    private readonly TrayService _tray;
+    private readonly TaskbarStripWindow _strip;
     private readonly DispatcherTimer _hideTimer;
     private bool _allowClose;
     private bool _suppressAutoHide;
@@ -40,7 +40,8 @@ public partial class MainWindow : Window
         };
         _hideTimer.Tick += HideTimer_Tick;
 
-        _tray = new TrayService(this);
+        _strip = new TaskbarStripWindow(this, _viewModel);
+        _strip.ShowStrip();
         _monitor.SnapshotReady += Monitor_SnapshotReady;
         _monitor.Start();
         Loaded += MainWindow_Loaded;
@@ -126,7 +127,7 @@ public partial class MainWindow : Window
             new DoubleAnimation(0, 4, TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
     }
 
-    public void ToggleFromTray()
+    public void ToggleFromStrip()
     {
         CancelPendingHide();
         if (IsVisible && !_isHiding)
@@ -139,12 +140,6 @@ public partial class MainWindow : Window
         }
     }
 
-    public void ShowPanelFromTray()
-    {
-        CancelPendingHide();
-        ShowPanel();
-    }
-
     public void RefreshFromMenu()
     {
         BeginRefresh();
@@ -154,7 +149,7 @@ public partial class MainWindow : Window
     {
         if (!StartupManager.SetEnabled(enabled))
         {
-            _tray.RefreshAutoStart(!enabled);
+            _strip.RefreshAutoStart(!enabled);
             MessageBox.Show(this, "无法更新开机启动设置。", "Perch",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -162,16 +157,16 @@ public partial class MainWindow : Window
 
         _viewModel.AutoStart = enabled;
         StartupToggle.IsChecked = enabled;
-        _tray.RefreshAutoStart(enabled);
+        _strip.RefreshAutoStart(enabled);
     }
 
-    public void OnTrayMenuOpened()
+    public void OnStripMenuOpened()
     {
         _suppressAutoHide = true;
         CancelPendingHide();
     }
 
-    public void OnTrayMenuClosed()
+    public void OnStripMenuClosed()
     {
         _suppressAutoHide = false;
     }
@@ -188,7 +183,7 @@ public partial class MainWindow : Window
         _hideTimer.Stop();
         _monitor.SnapshotReady -= Monitor_SnapshotReady;
         _monitor.Dispose();
-        _tray.Dispose();
+        _strip.Dispose();
     }
 
     private void PositionWindow()
@@ -210,7 +205,6 @@ public partial class MainWindow : Window
             }
 
             _viewModel.Apply(snapshot);
-            _tray.Update(snapshot);
             if (!_viewModel.IsRefreshing)
             {
                 StopRefreshSpin();
@@ -272,7 +266,7 @@ public partial class MainWindow : Window
         }
 
         _viewModel.AutoStart = enabled;
-        _tray.RefreshAutoStart(enabled);
+        _strip.RefreshAutoStart(enabled);
     }
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
