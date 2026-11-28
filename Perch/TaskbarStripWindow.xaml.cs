@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Windows.Media.Effects;
 using Perch.Services;
 using Perch.ViewModels;
 using Color = System.Windows.Media.Color;
@@ -42,6 +43,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private double? _floatingLeft;
     private double? _floatingTop;
     private StripTone _tone;
+    private bool _taskbarShadow;
+    private bool _screenShadow;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -59,6 +62,14 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private Rect _dragWorkArea;
     private readonly MenuItem _dockItem;
     private readonly MenuItem[] _toneItems;
+    private readonly MenuItem _moveToScreenItem;
+    private readonly MenuItem _moreItem;
+    private readonly ContextMenu _moreMenu;
+    private readonly ContextMenuDismissal _moreMenuDismissal;
+    private readonly MenuItem _taskbarShadowItem;
+    private readonly MenuItem _screenShadowItem;
+    private readonly DropShadowEffect _taskbarShadowEffect;
+    private readonly DropShadowEffect _screenShadowEffect;
     private readonly ContextMenuDismissal _menuDismissal;
     private IntPtr _dockedMouseHook;
     private LowLevelMouseProc? _dockedMouseProc;
@@ -72,8 +83,12 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _floatingLeft = layout.Left;
         _floatingTop = layout.Top;
         _tone = layout.Tone;
+        _taskbarShadow = layout.TaskbarShadow;
+        _screenShadow = layout.ScreenShadow;
 
         InitializeComponent();
+        _taskbarShadowEffect = CreateShadowEffect(10, 2, 0.30);
+        _screenShadowEffect = CreateShadowEffect(12, 3, 0.40);
         _owner = owner;
         DataContext = viewModel;
         ApplyTheme();
@@ -91,11 +106,45 @@ public partial class TaskbarStripWindow : Window, IDisposable
             _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
         };
         _dockItem = CreateItem("停靠到任务栏", (_, _) => DockToTaskbar());
+        _moveToScreenItem = CreateItem("移动到屏幕", (_, _) => MoveToScreen());
         _toneItems = new[]
         {
             CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
             CreateToneItem("样式：始终淡雅", StripTone.Subtle),
             CreateToneItem("样式：始终明亮", StripTone.Bright)
+        };
+        _taskbarShadowItem = new MenuItem { Header = "任务栏阴影", IsCheckable = true };
+        _taskbarShadowItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            SetTaskbarShadow(_taskbarShadowItem.IsChecked);
+        };
+        _screenShadowItem = new MenuItem { Header = "屏幕阴影", IsCheckable = true };
+        _screenShadowItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            SetScreenShadow(_screenShadowItem.IsChecked);
+        };
+
+        _moreMenu = new ContextMenu
+        {
+            Placement = PlacementMode.MousePoint,
+            StaysOpen = false,
+            HasDropShadow = true
+        };
+        _moreMenu.Items.Add(CreateMoreCornerItem("左上角", ScreenCorner.TopLeft));
+        _moreMenu.Items.Add(CreateMoreCornerItem("右上角", ScreenCorner.TopRight));
+        _moreMenu.Items.Add(CreateMoreCornerItem("左下角", ScreenCorner.BottomLeft));
+        _moreMenu.Items.Add(CreateMoreCornerItem("右下角", ScreenCorner.BottomRight));
+        _moreMenuDismissal = new ContextMenuDismissal(_moreMenu);
+        _moreMenu.Opened += (_, _) => _owner.OnStripMenuOpened();
+        _moreMenu.Closed += (_, _) => _owner.OnStripMenuClosed();
+
+        _moreItem = new MenuItem { Header = "更多选项…" };
+        _moreItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            Dispatcher.BeginInvoke(OpenMoreMenu, DispatcherPriority.Normal);
         };
 
         _winEventDelegate = OnWinEvent;
@@ -109,17 +158,18 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanel()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(_moveToScreenItem);
         _menu.Items.Add(_dockItem);
-        _menu.Items.Add(CreateCornerItem("移动到左上角", ScreenCorner.TopLeft));
-        _menu.Items.Add(CreateCornerItem("移动到右上角", ScreenCorner.TopRight));
-        _menu.Items.Add(CreateCornerItem("移动到左下角", ScreenCorner.BottomLeft));
-        _menu.Items.Add(CreateCornerItem("移动到右下角", ScreenCorner.BottomRight));
+        _menu.Items.Add(_moreItem);
         _menu.Items.Add(new Separator());
         foreach (var item in _toneItems)
         {
             _menu.Items.Add(item);
         }
 
+        _menu.Items.Add(new Separator());
+        _menu.Items.Add(_taskbarShadowItem);
+        _menu.Items.Add(_screenShadowItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -129,6 +179,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
             _owner.OnStripMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
             _dockItem.Visibility = _docked ? Visibility.Collapsed : Visibility.Visible;
+            _taskbarShadowItem.IsChecked = _taskbarShadow;
+            _screenShadowItem.IsChecked = _screenShadow;
             for (var index = 0; index < _toneItems.Length; index++)
             {
                 _toneItems[index].IsChecked = (StripTone)index == _tone;
@@ -218,6 +270,22 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     public StripTone Tone => _tone;
 
+    public bool TaskbarShadow => _taskbarShadow;
+
+    public bool ScreenShadow => _screenShadow;
+
+    public void MoveToScreen()
+    {
+        _dragMoveTimer.Stop();
+        _dragStyle = false;
+        _pointerDown = false;
+        _docked = false;
+        ApplySurfaceStyle();
+        UpdateLayout();
+        PlaceFloating(_floatingLeft, _floatingTop);
+        SaveLayout();
+    }
+
     public void MoveToScreen(ScreenCorner corner)
     {
         _dragMoveTimer.Stop();
@@ -249,6 +317,20 @@ public partial class TaskbarStripWindow : Window, IDisposable
         SaveLayout();
     }
 
+    public void SetTaskbarShadow(bool enabled)
+    {
+        _taskbarShadow = enabled;
+        ApplySurfaceStyle();
+        SaveLayout();
+    }
+
+    public void SetScreenShadow(bool enabled)
+    {
+        _screenShadow = enabled;
+        ApplySurfaceStyle();
+        SaveLayout();
+    }
+
     private void ApplySurfaceStyle()
     {
         var style = _dragStyle
@@ -262,6 +344,11 @@ public partial class TaskbarStripWindow : Window, IDisposable
                     _ => "FloatingAutoStyle"
                 };
         StripRoot.Style = (Style)FindResource(style);
+        StripRoot.Effect = _dragStyle
+            ? null
+            : _docked
+                ? _taskbarShadow ? _taskbarShadowEffect : null
+                : _screenShadow ? _screenShadowEffect : null;
     }
 
     private void BeginDragVisuals()
@@ -390,11 +477,6 @@ public partial class TaskbarStripWindow : Window, IDisposable
         return item;
     }
 
-    private MenuItem CreateCornerItem(string header, ScreenCorner corner)
-    {
-        return CreateItem(header, (_, _) => MoveToScreen(corner));
-    }
-
     private MenuItem CreateToneItem(string header, StripTone tone)
     {
         var item = new MenuItem { Header = header, IsCheckable = true };
@@ -404,6 +486,43 @@ public partial class TaskbarStripWindow : Window, IDisposable
             SetTone(tone);
         };
         return item;
+    }
+
+    private MenuItem CreateMoreCornerItem(string header, ScreenCorner corner)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) =>
+        {
+            _moreMenu.IsOpen = false;
+            MoveToScreen(corner);
+        };
+        return item;
+    }
+
+    private void OpenMoreMenu()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _moreMenu.PlacementTarget = StripRoot;
+        _moreMenu.Placement = PlacementMode.MousePoint;
+        _moreMenu.IsOpen = true;
+    }
+
+    private static DropShadowEffect CreateShadowEffect(double blur, double depth, double opacity)
+    {
+        var effect = new DropShadowEffect
+        {
+            BlurRadius = blur,
+            ShadowDepth = depth,
+            Direction = 270,
+            Opacity = opacity,
+            Color = Color.FromRgb(0, 0, 0)
+        };
+        effect.Freeze();
+        return effect;
     }
 
     private void InstallDockedInputHook()
@@ -672,7 +791,9 @@ public partial class TaskbarStripWindow : Window, IDisposable
             Docked = _docked,
             Left = _floatingLeft,
             Top = _floatingTop,
-            Tone = _tone
+            Tone = _tone,
+            TaskbarShadow = _taskbarShadow,
+            ScreenShadow = _screenShadow
         });
     }
 
@@ -1025,10 +1146,16 @@ public partial class TaskbarStripWindow : Window, IDisposable
         UninstallWinEventHooks();
         UninstallDockedInputHook();
         _menuDismissal.Dispose();
+        _moreMenuDismissal.Dispose();
         _windowSource?.RemoveHook(WindowProc);
         _windowSource = null;
         _positionTimer.Stop();
         _dragMoveTimer.Stop();
+        if (_moreMenu.IsOpen)
+        {
+            _moreMenu.IsOpen = false;
+        }
+
         if (_menu.IsOpen)
         {
             _menu.IsOpen = false;

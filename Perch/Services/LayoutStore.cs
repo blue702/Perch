@@ -24,6 +24,8 @@ internal sealed class StripLayout
     public double? Left { get; init; }
     public double? Top { get; init; }
     public StripTone Tone { get; init; } = StripTone.Auto;
+    public bool TaskbarShadow { get; init; }
+    public bool ScreenShadow { get; init; }
 
     public static StripLayout Default => new();
 }

@@ -9,4 +9,3 @@
 *.yaml text eol=lf
 *.ico binary
 *.png binary
-*.exe binary

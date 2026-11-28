@@ -1,7 +1,6 @@
 bin/
 obj/
-dist/*
-!dist/Perch.exe
+dist/
 *.user
 *.log
 tools/*.png

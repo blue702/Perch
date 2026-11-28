@@ -67,9 +67,28 @@ public partial class MainWindow : Window
 
     public StripTone CurrentStripTone => _strip.Tone;
 
+    public bool StripTaskbarShadow => _strip.TaskbarShadow;
+
+    public bool StripScreenShadow => _strip.ScreenShadow;
+
+    public void MoveStripToScreen()
+    {
+        _strip.MoveToScreen();
+    }
+
     public void MoveStripToScreen(ScreenCorner corner)
     {
         _strip.MoveToScreen(corner);
+    }
+
+    public void SetStripTaskbarShadow(bool enabled)
+    {
+        _strip.SetTaskbarShadow(enabled);
+    }
+
+    public void SetStripScreenShadow(bool enabled)
+    {
+        _strip.SetScreenShadow(enabled);
     }
 
     public void DockStrip()

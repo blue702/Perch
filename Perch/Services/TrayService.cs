@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using Perch.Models;
 using Forms = System.Windows.Forms;
 
@@ -18,6 +19,12 @@ internal sealed class TrayService : IDisposable
     private readonly MenuItem _startupItem;
     private readonly MenuItem _dockItem;
     private readonly MenuItem[] _toneItems;
+    private readonly MenuItem _moveToScreenItem;
+    private readonly MenuItem _moreItem;
+    private readonly ContextMenu _moreMenu;
+    private readonly ContextMenuDismissal _moreMenuDismissal;
+    private readonly MenuItem _taskbarShadowItem;
+    private readonly MenuItem _screenShadowItem;
     private readonly ContextMenuDismissal _menuDismissal;
     private readonly List<Icon> _retiredIcons = new();
     private Icon? _currentIcon;
@@ -48,11 +55,44 @@ internal sealed class TrayService : IDisposable
             _owner.SetAutoStartFromMenu(_startupItem.IsChecked);
         };
         _dockItem = CreateItem("停靠到任务栏", (_, _) => _owner.DockStrip());
+        _moveToScreenItem = CreateItem("移动到屏幕", (_, _) => _owner.MoveStripToScreen());
         _toneItems = new[]
         {
             CreateToneItem("样式：自动（悬停提亮）", StripTone.Auto),
             CreateToneItem("样式：始终淡雅", StripTone.Subtle),
             CreateToneItem("样式：始终明亮", StripTone.Bright)
+        };
+        _taskbarShadowItem = new MenuItem { Header = "任务栏阴影", IsCheckable = true };
+        _taskbarShadowItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            _owner.SetStripTaskbarShadow(_taskbarShadowItem.IsChecked);
+        };
+        _screenShadowItem = new MenuItem { Header = "屏幕阴影", IsCheckable = true };
+        _screenShadowItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            _owner.SetStripScreenShadow(_screenShadowItem.IsChecked);
+        };
+
+        _moreMenu = new ContextMenu
+        {
+            Placement = PlacementMode.MousePoint,
+            StaysOpen = false,
+            HasDropShadow = true
+        };
+        _moreMenu.Items.Add(CreateMoreCornerItem("左上角", ScreenCorner.TopLeft));
+        _moreMenu.Items.Add(CreateMoreCornerItem("右上角", ScreenCorner.TopRight));
+        _moreMenu.Items.Add(CreateMoreCornerItem("左下角", ScreenCorner.BottomLeft));
+        _moreMenu.Items.Add(CreateMoreCornerItem("右下角", ScreenCorner.BottomRight));
+        _moreMenuDismissal = new ContextMenuDismissal(_moreMenu);
+        _moreMenu.Opened += (_, _) => _owner.OnTrayMenuOpened();
+        _moreMenu.Closed += (_, _) => _owner.OnTrayMenuClosed();
+        _moreItem = new MenuItem { Header = "更多选项…" };
+        _moreItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            _menu.Dispatcher.BeginInvoke(OpenMoreMenu, DispatcherPriority.Normal);
         };
 
         _menu = new ContextMenu
@@ -64,17 +104,18 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(CreateItem("打开面板", (_, _) => _owner.ShowPanelFromTray()));
         _menu.Items.Add(CreateItem("立即刷新", (_, _) => _owner.RefreshFromMenu()));
         _menu.Items.Add(new Separator());
+        _menu.Items.Add(_moveToScreenItem);
         _menu.Items.Add(_dockItem);
-        _menu.Items.Add(CreateCornerItem("移动到左上角", ScreenCorner.TopLeft));
-        _menu.Items.Add(CreateCornerItem("移动到右上角", ScreenCorner.TopRight));
-        _menu.Items.Add(CreateCornerItem("移动到左下角", ScreenCorner.BottomLeft));
-        _menu.Items.Add(CreateCornerItem("移动到右下角", ScreenCorner.BottomRight));
+        _menu.Items.Add(_moreItem);
         _menu.Items.Add(new Separator());
         foreach (var item in _toneItems)
         {
             _menu.Items.Add(item);
         }
 
+        _menu.Items.Add(new Separator());
+        _menu.Items.Add(_taskbarShadowItem);
+        _menu.Items.Add(_screenShadowItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -84,6 +125,8 @@ internal sealed class TrayService : IDisposable
             _owner.OnTrayMenuOpened();
             _startupItem.IsChecked = _owner.AutoStartEnabled;
             _dockItem.Visibility = _owner.StripIsFloating ? Visibility.Visible : Visibility.Collapsed;
+            _taskbarShadowItem.IsChecked = _owner.StripTaskbarShadow;
+            _screenShadowItem.IsChecked = _owner.StripScreenShadow;
             for (var index = 0; index < _toneItems.Length; index++)
             {
                 _toneItems[index].IsChecked = (StripTone)index == _owner.CurrentStripTone;
@@ -155,9 +198,27 @@ internal sealed class TrayService : IDisposable
         return item;
     }
 
-    private MenuItem CreateCornerItem(string header, ScreenCorner corner)
+    private MenuItem CreateMoreCornerItem(string header, ScreenCorner corner)
     {
-        return CreateItem(header, (_, _) => _owner.MoveStripToScreen(corner));
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) =>
+        {
+            _moreMenu.IsOpen = false;
+            _owner.MoveStripToScreen(corner);
+        };
+        return item;
+    }
+
+    private void OpenMoreMenu()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _moreMenu.PlacementTarget = null;
+        _moreMenu.Placement = PlacementMode.MousePoint;
+        _moreMenu.IsOpen = true;
     }
 
     private MenuItem CreateToneItem(string header, StripTone tone)
@@ -228,6 +289,7 @@ internal sealed class TrayService : IDisposable
 
         _disposed = true;
         _menuDismissal.Dispose();
+        _moreMenuDismissal.Dispose();
         _notifyIcon.MouseClick -= OnMouseClick;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
