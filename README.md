@@ -85,7 +85,7 @@ dotnet publish -c Release -o ..\dist
 
 项目使用 .NET 7 WPF，无第三方 NuGet 依赖。
 
-发布新版本时，在 GitHub Releases 页面创建对应 tag（例如 `v1.6.0`），并把 `dist/Perch.exe` 作为附件上传；不要把它提交进 Git 仓库。
+发布新版本时，推送 `v*` tag（例如 `v1.6.0`）。GitHub Actions 会自动构建 `dist/Perch.exe` 并作为 Release 附件上传；不要把它提交进 Git 仓库。
 
 ## 资源占用
 
