@@ -55,8 +55,9 @@ public partial class MainWindow : Window
         _monitor.Start();
         Loaded += MainWindow_Loaded;
         SourceInitialized += MainWindow_SourceInitialized;
-        // Keep the panel window lazy: creating its HWND here eagerly allocates
-        // WPF render resources even when Perch starts quietly in the tray.
+        // Quiet startup never opens the panel, so schedule the same idle trim
+        // that would otherwise only be armed after the first hide.
+        _trimTimer.Start();
     }
 
     public string? ScreenshotPath { get; init; }
@@ -249,6 +250,11 @@ public partial class MainWindow : Window
     public void OnStripMenuClosed()
     {
         _suppressAutoHide = false;
+        if (!IsVisible)
+        {
+            _trimTimer.Stop();
+            _trimTimer.Start();
+        }
     }
 
     public void OnTrayMenuOpened() => OnStripMenuOpened();
@@ -335,7 +341,7 @@ public partial class MainWindow : Window
     private void TrimTimer_Tick(object? sender, EventArgs e)
     {
         _trimTimer.Stop();
-        if (IsVisible)
+        if (IsVisible || _suppressAutoHide)
         {
             return;
         }
