@@ -40,7 +40,8 @@ internal sealed class DeluxProvider : IDisposable
         lock (_gate)
         {
             var active = _lastSeen is not null &&
-                         DateTimeOffset.Now - _lastSeen.Value < TimeSpan.FromSeconds(15);
+                         DateTimeOffset.Now - _lastSeen.Value < TimeSpan.FromSeconds(10);
+            var connected = _receiverPresent && active;
             return new DeviceReading(
                 DeviceKind.Mouse,
                 "Delux 鼠标",
@@ -50,7 +51,7 @@ internal sealed class DeluxProvider : IDisposable
                 _charging,
                 false,
                 false,
-                _receiverPresent,
+                connected,
                 active,
                 _lastSeen,
                 _model >= 0 ? $"型号标识 0x{_model:X2}" : null);
