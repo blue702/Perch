@@ -10,9 +10,9 @@
     <AssemblyName>Perch</AssemblyName>
     <ApplicationIcon>Assets\perch.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.6.3</Version>
-    <FileVersion>1.6.3.0</FileVersion>
-    <AssemblyVersion>1.6.3.0</AssemblyVersion>
+    <Version>1.6.4</Version>
+    <FileVersion>1.6.4.0</FileVersion>
+    <AssemblyVersion>1.6.4.0</AssemblyVersion>
     <Product>Perch</Product>
     <Description>Perch — a quiet desktop battery monitor for wireless peripherals.</Description>
     <Company>Perch</Company>

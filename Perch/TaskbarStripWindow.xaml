@@ -28,6 +28,11 @@
         <Style x:Key="DockedSurfaceStyle" TargetType="Border">
             <Setter Property="Background" Value="#01FFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource StripHoverBrush}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="DraggingSurfaceStyle" TargetType="Border">
