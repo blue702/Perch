@@ -23,6 +23,7 @@ internal sealed class StripLayout
     public bool Docked { get; init; } = true;
     public double? Left { get; init; }
     public double? Top { get; init; }
+    public ScreenCorner? Corner { get; init; }
     public StripTone Tone { get; init; } = StripTone.Auto;
     public bool TaskbarShadow { get; init; }
     public bool ScreenShadow { get; init; }

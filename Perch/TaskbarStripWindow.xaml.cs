@@ -42,6 +42,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private bool _docked;
     private double? _floatingLeft;
     private double? _floatingTop;
+    private ScreenCorner? _floatingCorner;
     private StripTone _tone;
     private bool _taskbarShadow;
     private bool _screenShadow;
@@ -84,6 +85,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _docked = layout.Docked;
         _floatingLeft = layout.Left;
         _floatingTop = layout.Top;
+        _floatingCorner = layout.Corner;
         _tone = layout.Tone;
         _taskbarShadow = layout.TaskbarShadow;
         _screenShadow = layout.ScreenShadow;
@@ -287,7 +289,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
         else
         {
-            PlaceFloating(_floatingLeft, _floatingTop);
+            RestoreFloatingPosition();
         }
 
         Opacity = 1;
@@ -315,7 +317,15 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _docked = false;
         ApplySurfaceStyle();
         UpdateLayout();
-        PlaceFloating(_floatingLeft, _floatingTop);
+        if (_floatingCorner is { } corner)
+        {
+            SetCornerPosition(corner);
+        }
+        else
+        {
+            PlaceFloating(_floatingLeft, _floatingTop);
+        }
+
         SaveLayout();
     }
 
@@ -327,6 +337,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _docked = false;
         ApplySurfaceStyle();
         UpdateLayout();
+        SetCornerPosition(corner);
+        SaveLayout();
+    }
+
+    private void SetCornerPosition(ScreenCorner corner)
+    {
+        _floatingCorner = corner;
         var area = SystemParameters.WorkArea;
         var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
@@ -340,7 +357,18 @@ public partial class TaskbarStripWindow : Window, IDisposable
             : area.Bottom - stripHeight - margin;
         _floatingLeft = Left;
         _floatingTop = Top;
-        SaveLayout();
+    }
+
+    private void RestoreFloatingPosition()
+    {
+        if (_floatingCorner is { } corner)
+        {
+            SetCornerPosition(corner);
+        }
+        else
+        {
+            PlaceFloating(_floatingLeft, _floatingTop);
+        }
     }
 
     public void SetTone(StripTone tone)
@@ -464,6 +492,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         StripRoot.Cursor = Cursors.Hand;
         Left = _dragCurrentLeft;
         Top = _dragCurrentTop;
+        _floatingCorner = null;
         _floatingLeft = Left;
         _floatingTop = Top;
         SaveLayout();
@@ -801,7 +830,14 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
         else
         {
-            ClampFloatingPosition();
+            if (_floatingCorner is { } corner)
+            {
+                SetCornerPosition(corner);
+            }
+            else
+            {
+                ClampFloatingPosition();
+            }
         }
     }
 
@@ -828,6 +864,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             Docked = _docked,
             Left = _floatingLeft,
             Top = _floatingTop,
+            Corner = _floatingCorner,
             Tone = _tone,
             TaskbarShadow = _taskbarShadow,
             ScreenShadow = _screenShadow,
@@ -1006,7 +1043,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             }
             else
             {
-                PlaceFloating(_floatingLeft, _floatingTop);
+                RestoreFloatingPosition();
             }
         }
     }
