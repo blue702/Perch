@@ -49,6 +49,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private bool _screenBackdrop;
     private bool _hideOnFullscreen;
     private bool _lightTheme = true;
+    private bool _lastFullscreen;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -358,10 +359,11 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private void SetCornerPosition(ScreenCorner corner)
     {
         _floatingCorner = corner;
-        var area = SystemParameters.WorkArea;
+        var fullscreen = IsFullscreenAppForeground();
+        var area = fullscreen ? GetMonitorArea() : SystemParameters.WorkArea;
         var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
-        const double margin = 16;
+        var margin = fullscreen ? 0 : 16;
 
         Left = corner is ScreenCorner.TopLeft or ScreenCorner.BottomLeft
             ? area.Left + margin
@@ -463,7 +465,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         var dpi = VisualTreeHelper.GetDpi(this);
         _dragDpiScaleX = dpi.DpiScaleX;
         _dragDpiScaleY = dpi.DpiScaleY;
-        _dragWorkArea = SystemParameters.WorkArea;
+        _dragWorkArea = GetPositioningArea();
         _dragCurrentLeft = Left;
         _dragCurrentTop = Top;
         _dragMovePending = false;
@@ -816,7 +818,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     private void PlaceFloating(double? left, double? top)
     {
-        var area = SystemParameters.WorkArea;
+        var area = GetPositioningArea();
         var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
 
@@ -841,7 +843,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             return;
         }
 
-        var area = SystemParameters.WorkArea;
+        var area = GetPositioningArea();
         var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
         var left = Math.Clamp(Left, area.Left,
@@ -1068,6 +1070,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         var fullscreen = IsFullscreenAppForeground();
+        var fullscreenChanged = fullscreen != _lastFullscreen;
+        _lastFullscreen = fullscreen;
         var shouldHide = fullscreen && (_docked || _hideOnFullscreen);
         if (shouldHide)
         {
@@ -1089,6 +1093,59 @@ public partial class TaskbarStripWindow : Window, IDisposable
                 RestoreFloatingPosition();
             }
         }
+        else if (fullscreenChanged && !_docked)
+        {
+            if (_floatingCorner is { } corner)
+            {
+                SetCornerPosition(corner);
+            }
+            else
+            {
+                ClampFloatingPosition();
+            }
+        }
+    }
+
+    private Rect GetPositioningArea()
+    {
+        if (!IsFullscreenAppForeground())
+        {
+            return SystemParameters.WorkArea;
+        }
+
+        return GetMonitorArea();
+    }
+
+    private Rect GetMonitorArea()
+    {
+        var fallback = SystemParameters.WorkArea;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return fallback;
+        }
+
+        var monitor = MonitorFromWindow(handle, MonitorDefaultToNearest);
+        var info = new MonitorInfo { CbSize = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(monitor, ref info))
+        {
+            return fallback;
+        }
+
+        var source = PresentationSource.FromVisual(this);
+        if (source?.CompositionTarget is null)
+        {
+            return fallback;
+        }
+
+        var transform = source.CompositionTarget.TransformFromDevice;
+        var topLeft = transform.Transform(new Point(info.Monitor.Left, info.Monitor.Top));
+        var bottomRight = transform.Transform(new Point(info.Monitor.Right, info.Monitor.Bottom));
+        var width = bottomRight.X - topLeft.X;
+        var height = bottomRight.Y - topLeft.Y;
+        return width > 0 && height > 0
+            ? new Rect(topLeft.X, topLeft.Y, width, height)
+            : fallback;
     }
 
     private bool IsFullscreenAppForeground()
