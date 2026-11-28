@@ -8,7 +8,9 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Perch.Services;
 using Perch.ViewModels;
+using Color = System.Windows.Media.Color;
 using Point = System.Windows.Point;
+using SolidColorBrush = System.Windows.Media.SolidColorBrush;
 
 namespace Perch;
 
@@ -32,12 +34,14 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private IntPtr _taskbarReorderHook;
     private IntPtr _selfReorderHook;
     private readonly WinEventDelegate _winEventDelegate;
+    private HwndSource? _windowSource;
 
     internal TaskbarStripWindow(MainWindow owner, MainViewModel viewModel)
     {
         InitializeComponent();
         _owner = owner;
         DataContext = viewModel;
+        ApplyTheme();
 
         _startupItem = new MenuItem
         {
@@ -94,6 +98,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
             // Stay out of the foreground so showing/positioning the strip never
             // deactivates the flyout. Mouse input still reaches the strip.
             SetWindowLongPtr(handle, -20, new IntPtr(style | 0x00000080 | 0x08000000));
+            _windowSource = HwndSource.FromHwnd(handle);
+            _windowSource?.AddHook(WindowProc);
             EnsureWinEventHooks();
         };
     }
@@ -120,6 +126,49 @@ public partial class TaskbarStripWindow : Window, IDisposable
     public void RefreshAutoStart(bool enabled)
     {
         _startupItem.IsChecked = enabled;
+    }
+
+    private void ApplyTheme()
+    {
+        var light = true;
+        try
+        {
+            var value = Microsoft.Win32.Registry.GetValue(
+                @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                "SystemUsesLightTheme", 1);
+            if (value is int intValue)
+            {
+                light = intValue != 0;
+            }
+        }
+        catch
+        {
+            // Registry access is best-effort; light taskbar is the common case.
+        }
+
+        SetBrush("StripIconBrush", light ? Color.FromRgb(89, 101, 99) : Color.FromRgb(174, 185, 182));
+        SetBrush("StripUnitBrush", light ? Color.FromRgb(107, 119, 117) : Color.FromRgb(174, 185, 182));
+        SetBrush("StripValueBrush", light ? Color.FromRgb(15, 118, 110) : Color.FromRgb(94, 234, 212));
+        SetBrush("StripSeparatorBrush", light ? Color.FromArgb(38, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
+        SetBrush("StripHoverBrush", light ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
+    }
+
+    private void SetBrush(string key, Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        Resources[key] = brush;
+    }
+
+    private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        // WM_SETTINGCHANGE (theme/color settings) and WM_THEMECHANGED.
+        if (message is 0x001A or 0x031A)
+        {
+            Dispatcher.BeginInvoke(new Action(ApplyTheme));
+        }
+
+        return IntPtr.Zero;
     }
 
     private static MenuItem CreateItem(string header, RoutedEventHandler handler)
@@ -427,6 +476,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         _disposed = true;
         UninstallWinEventHooks();
+        _windowSource?.RemoveHook(WindowProc);
+        _windowSource = null;
         _positionTimer.Stop();
         if (_menu.IsOpen)
         {
