@@ -10,13 +10,15 @@ namespace Perch.Services;
 internal sealed class VgnProvider
 {
     private const ushort VendorId = 0x320F;
-    private const ushort ProductId = 0x5055;
+    private const ushort WiredProductId = 0x5055;
+    private const ushort WirelessProductId = 0x5088;
     private const ushort UsagePage = 0xFF1C;
     private const ushort Usage = 0x0092;
     private const byte ReportId = 4;
     private const int ReportLength = 64;
     private const int ReadTimeoutMs = 650;
     private const int WriteTimeoutMs = 450;
+    private static readonly ushort[] ProductIds = { WiredProductId, WirelessProductId };
 
     private readonly object _gate = new();
     private int? _percent;
@@ -83,25 +85,44 @@ internal sealed class VgnProvider
 
     private static (bool Found, bool Success, int? Percent, bool Charging, bool Full) QueryOnce()
     {
-        IReadOnlyList<HidDeviceInfo> devices;
-        try
+        var found = false;
+        foreach (var productId in ProductIds)
         {
-            devices = HidEnumerator.Enumerate(VendorId, ProductId, UsagePage, Usage);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"VGN enumeration failed: {ex.Message}");
-            return (false, false, null, false, false);
+            IReadOnlyList<HidDeviceInfo> devices;
+            try
+            {
+                devices = HidEnumerator.Enumerate(VendorId, productId, UsagePage, Usage);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"VGN enumeration failed for {VendorId:X4}:{productId:X4}: {ex.Message}");
+                continue;
+            }
+
+            if (devices.Count == 0)
+            {
+                continue;
+            }
+
+            found = true;
+            foreach (var info in devices)
+            {
+                var result = QueryDevice(info);
+                if (result.Success)
+                {
+                    return (true, true, result.Percent, result.Charging, result.Full);
+                }
+            }
         }
 
-        if (devices.Count == 0)
-        {
-            return (false, false, null, false, false);
-        }
+        return (found, false, null, false, false);
+    }
 
+    private static (bool Success, int? Percent, bool Charging, bool Full) QueryDevice(HidDeviceInfo info)
+    {
         try
         {
-            using var device = new HidDevice(devices[0].Path, writable: true);
+            using var device = new HidDevice(info.Path, writable: true);
             var request = new byte[ReportLength];
             request[0] = ReportId;
             request[1] = 0;
@@ -115,7 +136,7 @@ internal sealed class VgnProvider
             var response = device.Read(ReportLength, ReadTimeoutMs);
             if (response is null || response.Length < 10)
             {
-                return (true, false, null, false, false);
+                return (false, null, false, false);
             }
 
             // Windows includes the report id in the buffer. The payload begins after it.
@@ -127,27 +148,27 @@ internal sealed class VgnProvider
                 powerIndex >= response.Length ||
                 response[commandIndex] != 26)
             {
-                Log.Warn($"VGN returned an unexpected frame: {Convert.ToHexString(response.AsSpan(0, Math.Min(16, response.Length)))}");
-                return (true, false, null, false, false);
+                Log.Warn($"VGN returned an unexpected frame on {info.ProductId:X4}: {Convert.ToHexString(response.AsSpan(0, Math.Min(16, response.Length)))}");
+                return (false, null, false, false);
             }
 
             var battery = response[batteryIndex];
             if (battery > 100)
             {
-                Log.Warn($"VGN returned an invalid battery value: {battery}");
-                return (true, false, null, false, false);
+                Log.Warn($"VGN returned an invalid battery value on {info.ProductId:X4}: {battery}");
+                return (false, null, false, false);
             }
 
             var power = response[powerIndex];
             // Powered/charging is non-zero. A value of 2 at 100% means topped up.
             var full = power == 2 && battery >= 100;
             var charging = power != 0 && !full;
-            return (true, true, battery, charging, full);
+            return (true, battery, charging, full);
         }
         catch (Exception ex)
         {
-            Log.Warn($"VGN battery query failed: {ex.Message}");
-            return (true, false, null, false, false);
+            Log.Warn($"VGN battery query failed on {info.ProductId:X4}: {ex.Message}");
+            return (false, null, false, false);
         }
     }
 }
