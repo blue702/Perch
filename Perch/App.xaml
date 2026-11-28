@@ -15,8 +15,8 @@
             <Color x:Key="LavenderColor">#6D5BD0</Color>
             <Color x:Key="AmberColor">#B45309</Color>
             <Color x:Key="HealthyColor">#0F7B5F</Color>
-            <Color x:Key="WarmColor">#B45309</Color>
-            <Color x:Key="CriticalColor">#C2413A</Color>
+            <Color x:Key="WarmColor">#C2410C</Color>
+            <Color x:Key="CriticalColor">#C0392B</Color>
             <Color x:Key="ChargingColor">#1D4ED8</Color>
 
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />

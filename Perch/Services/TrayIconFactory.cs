@@ -35,13 +35,11 @@ internal static class TrayIconFactory
 
         var color = !known
             ? Color.FromArgb(126, 139, 154)
-            : charging
-                ? Color.FromArgb(96, 165, 250)
-                : percent >= 60
-                    ? Color.FromArgb(94, 234, 212)
-                    : percent >= 25
-                        ? Color.FromArgb(251, 191, 36)
-                        : Color.FromArgb(251, 113, 133);
+            : percent >= 60
+                ? Color.FromArgb(34, 197, 94)    // green
+                : percent >= 20
+                    ? Color.FromArgb(245, 158, 11) // orange
+                    : Color.FromArgb(239, 68, 68); // red
 
         // Battery body: a small horizontal cell, readable at 16 px after downscaling.
         const float bodyX = 6f;

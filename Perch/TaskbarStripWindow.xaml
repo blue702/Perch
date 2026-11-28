@@ -24,7 +24,10 @@
     <Window.Resources>
         <SolidColorBrush x:Key="StripIconBrush" Color="#5A6664" />
         <SolidColorBrush x:Key="StripUnitBrush" Color="#64706E" />
-        <SolidColorBrush x:Key="StripValueBrush" Color="#0F766E" />
+        <SolidColorBrush x:Key="StripValueHighBrush" Color="#0F7B5F" />
+        <SolidColorBrush x:Key="StripValueMediumBrush" Color="#C2410C" />
+        <SolidColorBrush x:Key="StripValueLowBrush" Color="#C0392B" />
+        <SolidColorBrush x:Key="StripValueUnknownBrush" Color="#8B95A1" />
         <SolidColorBrush x:Key="StripSeparatorBrush" Color="#22000000" />
         <SolidColorBrush x:Key="StripHoverBrush" Color="#10000000" />
 
@@ -41,8 +44,24 @@
                 </Viewbox>
                 <TextBlock Text="{Binding PercentText}" FontSize="12"
                            FontWeight="SemiBold"
-                           Foreground="{DynamicResource StripValueBrush}"
-                           VerticalAlignment="Center" />
+                           VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource StripValueHighBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding BatteryBand}" Value="Medium">
+                                    <Setter Property="Foreground" Value="{DynamicResource StripValueMediumBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding BatteryBand}" Value="Low">
+                                    <Setter Property="Foreground" Value="{DynamicResource StripValueLowBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding BatteryBand}" Value="Unknown">
+                                    <Setter Property="Foreground" Value="{DynamicResource StripValueUnknownBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Text="%" FontSize="7.5" Foreground="{DynamicResource StripUnitBrush}"
                            Margin="1,2,0,0" VerticalAlignment="Center"
                            Visibility="{Binding HasBattery, Converter={StaticResource BoolToVisibility}}" />

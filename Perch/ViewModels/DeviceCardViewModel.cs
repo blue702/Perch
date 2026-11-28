@@ -16,13 +16,11 @@ internal sealed class DeviceCardViewModel : ObservableObject
     private static readonly Brush AmberTile = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 180, 83, 9)));
     private static readonly Brush Healthy = Freeze(new SolidColorBrush(Color.FromRgb(15, 123, 95)));
     private static readonly Brush Charging = Freeze(new SolidColorBrush(Color.FromRgb(29, 78, 216)));
-    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(180, 83, 9)));
-    private static readonly Brush Critical = Freeze(new SolidColorBrush(Color.FromRgb(194, 65, 58)));
+    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(194, 65, 12)));
+    private static readonly Brush Critical = Freeze(new SolidColorBrush(Color.FromRgb(192, 57, 43)));
     private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(139, 149, 161)));
     private static readonly Brush Track = Freeze(new SolidColorBrush(Color.FromRgb(231, 235, 239)));
     private static readonly Brush EmptyBar = Freeze(new SolidColorBrush(Color.FromRgb(216, 222, 229)));
-    private static readonly Brush PercentNormal = Freeze(new SolidColorBrush(Color.FromRgb(28, 37, 41)));
-    private static readonly Brush PercentLow = Freeze(new SolidColorBrush(Color.FromRgb(180, 35, 24)));
 
     private static readonly Geometry KeyboardGeometry = Geometry.Parse(
         "M3.2,7 H20.8 A2.2,2.2 0 0 1 23,9.2 V15.8 A2.2,2.2 0 0 1 20.8,18 H3.2 A2.2,2.2 0 0 1 1,15.8 V9.2 A2.2,2.2 0 0 1 3.2,7 Z " +
@@ -78,6 +76,14 @@ internal sealed class DeviceCardViewModel : ObservableObject
 
     public bool HasBattery => _percent is not null;
 
+    public string BatteryBand => _percent is null || !_isConnected
+        ? "Unknown"
+        : _percent >= 60
+            ? "High"
+            : _percent >= 20
+                ? "Medium"
+                : "Low";
+
     public string PercentText => _percent is null ? "—" : _isApproximate ? $"≈{_percent}" : _percent.Value.ToString();
 
     public double BarValue => _percent ?? 0;
@@ -118,7 +124,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
                 return "有线";
             }
 
-            if (_percent is <= 15)
+            if (_percent is <= 20)
             {
                 return "低电量";
             }
@@ -151,7 +157,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
                 return Warm;
             }
 
-            if (_percent is <= 15)
+            if (_percent is <= 20)
             {
                 return Critical;
             }
@@ -162,7 +168,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
 
     public Brush BatteryBrush { get; private set; } = EmptyBar;
     public Brush TrackBrush => Track;
-    public Brush PercentForeground { get; private set; } = PercentNormal;
+    public Brush PercentForeground { get; private set; } = Muted;
     public double RowOpacity => !_isConnected ? 0.58 : _isActive ? 1.0 : 0.82;
 
     public string FreshnessText
@@ -208,6 +214,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
         Raise(nameof(IsConnected));
         Raise(nameof(IsActive));
         Raise(nameof(HasBattery));
+        Raise(nameof(BatteryBand));
         Raise(nameof(StatusText));
         Raise(nameof(StatusBrush));
         Raise(nameof(BatteryBrush));
@@ -221,24 +228,17 @@ internal sealed class DeviceCardViewModel : ObservableObject
         if (_percent is null || !_isConnected)
         {
             BatteryBrush = EmptyBar;
-            PercentForeground = _isConnected ? PercentNormal : Muted;
-            return;
-        }
-
-        if (_isCharging)
-        {
-            BatteryBrush = Charging;
-            PercentForeground = _percent <= 15 ? PercentLow : PercentNormal;
+            PercentForeground = Muted;
             return;
         }
 
         BatteryBrush = _percent switch
         {
             >= 60 => Healthy,
-            >= 25 => Warm,
+            >= 20 => Warm,
             _ => Critical
         };
-        PercentForeground = _percent <= 15 ? PercentLow : PercentNormal;
+        PercentForeground = BatteryBrush;
     }
 
     private static Brush Freeze(Brush brush)

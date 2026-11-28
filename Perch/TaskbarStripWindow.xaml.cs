@@ -148,7 +148,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
         SetBrush("StripIconBrush", light ? Color.FromRgb(89, 101, 99) : Color.FromRgb(174, 185, 182));
         SetBrush("StripUnitBrush", light ? Color.FromRgb(107, 119, 117) : Color.FromRgb(174, 185, 182));
-        SetBrush("StripValueBrush", light ? Color.FromRgb(15, 118, 110) : Color.FromRgb(94, 234, 212));
+        SetBrush("StripValueHighBrush", light ? Color.FromRgb(15, 123, 95) : Color.FromRgb(74, 222, 128));
+        SetBrush("StripValueMediumBrush", light ? Color.FromRgb(194, 65, 12) : Color.FromRgb(251, 191, 36));
+        SetBrush("StripValueLowBrush", light ? Color.FromRgb(192, 57, 43) : Color.FromRgb(251, 113, 133));
+        SetBrush("StripValueUnknownBrush", light ? Color.FromRgb(122, 134, 132) : Color.FromRgb(148, 163, 184));
         SetBrush("StripSeparatorBrush", light ? Color.FromArgb(38, 0, 0, 0) : Color.FromArgb(40, 255, 255, 255));
         SetBrush("StripHoverBrush", light ? Color.FromArgb(16, 0, 0, 0) : Color.FromArgb(24, 255, 255, 255));
     }
