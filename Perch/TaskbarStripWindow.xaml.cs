@@ -65,10 +65,16 @@ public partial class TaskbarStripWindow : Window, IDisposable
         };
         _positionTimer.Tick += (_, _) =>
         {
+            if (_menu.IsOpen)
+            {
+                return;
+            }
+
             UpdatePresence();
             if (IsVisible)
             {
                 PositionOnTaskbar();
+                EnsureTopmost();
             }
         };
 
@@ -95,6 +101,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         Show();
         UpdateLayout();
         PositionOnTaskbar();
+        EnsureTopmost();
         Opacity = 1;
         _positionTimer.Start();
     }
@@ -160,6 +167,24 @@ public partial class TaskbarStripWindow : Window, IDisposable
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
         Left = area.Right - stripWidth - 12;
         Top = area.Bottom - stripHeight - 8;
+    }
+
+    /// <summary>
+    /// Explorer's taskbar is also a topmost window. When it is activated it can
+    /// be raised above our topmost strip, which makes the strip disappear behind
+    /// the taskbar. Re-assert our z-order on a low-frequency timer.
+    /// </summary>
+    private void EnsureTopmost()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        SetWindowPos(
+            handle, HwndTopmost, 0, 0, 0, 0,
+            SwpNoMove | SwpNoSize | SwpNoActivate);
     }
 
     private void UpdatePresence()
@@ -315,4 +340,14 @@ public partial class TaskbarStripWindow : Window, IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo monitorInfo);
+
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 }

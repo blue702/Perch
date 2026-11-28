@@ -13,6 +13,7 @@ internal sealed class TrayService : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly ContextMenu _menu;
     private readonly MenuItem _startupItem;
+    private readonly List<Icon> _retiredIcons = new();
     private Icon? _currentIcon;
     private string _signature = string.Empty;
     private DateTimeOffset _lastToggle = DateTimeOffset.MinValue;
@@ -79,7 +80,19 @@ internal sealed class TrayService : IDisposable
             var previous = _currentIcon;
             _currentIcon = next;
             _notifyIcon.Icon = next;
-            previous?.Dispose();
+            if (previous is not null)
+            {
+                // Keep old handles alive briefly: Explorer can still reference the
+                // previous HICON while it processes the update, and disposing it
+                // immediately can leave a blank notification-area slot.
+                _retiredIcons.Add(previous);
+                if (_retiredIcons.Count > 8)
+                {
+                    _retiredIcons[0].Dispose();
+                    _retiredIcons.RemoveAt(0);
+                }
+            }
+
             _signature = signature;
         }
         catch (Exception ex)
@@ -161,6 +174,12 @@ internal sealed class TrayService : IDisposable
         _notifyIcon.Dispose();
         _currentIcon?.Dispose();
         _currentIcon = null;
+        foreach (var icon in _retiredIcons)
+        {
+            icon.Dispose();
+        }
+
+        _retiredIcons.Clear();
 
         if (_menu.IsOpen)
         {
