@@ -8,21 +8,21 @@ namespace Perch.ViewModels;
 
 internal sealed class DeviceCardViewModel : ObservableObject
 {
-    private static readonly Brush Mint = Freeze(new SolidColorBrush(Color.FromRgb(94, 234, 212)));
-    private static readonly Brush Lavender = Freeze(new SolidColorBrush(Color.FromRgb(196, 181, 253)));
-    private static readonly Brush Amber = Freeze(new SolidColorBrush(Color.FromRgb(252, 211, 77)));
-    private static readonly Brush MintTile = Freeze(new SolidColorBrush(Color.FromArgb(0x1C, 94, 234, 212)));
-    private static readonly Brush LavenderTile = Freeze(new SolidColorBrush(Color.FromArgb(0x1C, 196, 181, 253)));
-    private static readonly Brush AmberTile = Freeze(new SolidColorBrush(Color.FromArgb(0x1C, 252, 211, 77)));
-    private static readonly Brush Healthy = Freeze(new SolidColorBrush(Color.FromRgb(94, 234, 212)));
-    private static readonly Brush Charging = Freeze(new SolidColorBrush(Color.FromRgb(96, 165, 250)));
-    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(251, 191, 36)));
-    private static readonly Brush Critical = Freeze(new SolidColorBrush(Color.FromRgb(251, 113, 133)));
-    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(120, 131, 146)));
-    private static readonly Brush Track = Freeze(new SolidColorBrush(Color.FromArgb(0x1A, 255, 255, 255)));
-    private static readonly Brush EmptyBar = Freeze(new SolidColorBrush(Color.FromRgb(54, 64, 76)));
-    private static readonly Brush PercentNormal = Freeze(new SolidColorBrush(Color.FromRgb(244, 247, 250)));
-    private static readonly Brush PercentLow = Freeze(new SolidColorBrush(Color.FromRgb(255, 184, 184)));
+    private static readonly Brush Mint = Freeze(new SolidColorBrush(Color.FromRgb(15, 118, 110)));
+    private static readonly Brush Lavender = Freeze(new SolidColorBrush(Color.FromRgb(109, 91, 208)));
+    private static readonly Brush Amber = Freeze(new SolidColorBrush(Color.FromRgb(180, 83, 9)));
+    private static readonly Brush MintTile = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 15, 118, 110)));
+    private static readonly Brush LavenderTile = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 109, 91, 208)));
+    private static readonly Brush AmberTile = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 180, 83, 9)));
+    private static readonly Brush Healthy = Freeze(new SolidColorBrush(Color.FromRgb(15, 123, 95)));
+    private static readonly Brush Charging = Freeze(new SolidColorBrush(Color.FromRgb(29, 78, 216)));
+    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(180, 83, 9)));
+    private static readonly Brush Critical = Freeze(new SolidColorBrush(Color.FromRgb(194, 65, 58)));
+    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(139, 149, 161)));
+    private static readonly Brush Track = Freeze(new SolidColorBrush(Color.FromRgb(231, 235, 239)));
+    private static readonly Brush EmptyBar = Freeze(new SolidColorBrush(Color.FromRgb(216, 222, 229)));
+    private static readonly Brush PercentNormal = Freeze(new SolidColorBrush(Color.FromRgb(28, 37, 41)));
+    private static readonly Brush PercentLow = Freeze(new SolidColorBrush(Color.FromRgb(180, 35, 24)));
 
     private static readonly Geometry KeyboardGeometry = Geometry.Parse(
         "M3.2,7 H20.8 A2.2,2.2 0 0 1 23,9.2 V15.8 A2.2,2.2 0 0 1 20.8,18 H3.2 A2.2,2.2 0 0 1 1,15.8 V9.2 A2.2,2.2 0 0 1 3.2,7 Z " +

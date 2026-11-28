@@ -27,22 +27,22 @@
         </Grid.RenderTransform>
 
         <!-- The shadow is drawn by a separate layer so it never blurs the text. -->
-        <Border CornerRadius="25" Background="#24000000">
+        <Border CornerRadius="15" Background="#12000000">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="30" ShadowDepth="9" Direction="270"
-                                  Opacity="0.56" Color="#000000" />
+                <DropShadowEffect BlurRadius="26" ShadowDepth="7" Direction="270"
+                                  Opacity="0.22" Color="#000000" />
             </Border.Effect>
         </Border>
 
-        <Border x:Name="Card" CornerRadius="24"
+        <Border x:Name="Card" CornerRadius="14"
                 Background="{StaticResource PanelBackgroundBrush}"
                 BorderBrush="{StaticResource PanelBorderBrush}"
                 BorderThickness="1"
                 ClipToBounds="True">
             <Grid>
-                <Border CornerRadius="24" Background="{StaticResource MintGlowBrush}"
+                <Border CornerRadius="14" Background="{StaticResource MintGlowBrush}"
                         IsHitTestVisible="False" />
-                <Border CornerRadius="24" Background="{StaticResource LavenderGlowBrush}"
+                <Border CornerRadius="14" Background="{StaticResource LavenderGlowBrush}"
                         IsHitTestVisible="False" />
 
                 <Grid x:Name="ContentGrid" Margin="20,18,20,16">
@@ -59,8 +59,8 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <Border Width="29" Height="29" CornerRadius="9" Background="#12FFFFFF"
-                                BorderBrush="#16FFFFFF" BorderThickness="1"
+                        <Border Width="29" Height="29" CornerRadius="8" Background="#F7FAFC"
+                                BorderBrush="#14000000" BorderThickness="1"
                                 VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
                                         VerticalAlignment="Center">
@@ -112,10 +112,10 @@
                     <ItemsControl x:Name="DeviceList" Grid.Row="1" ItemsSource="{Binding Devices}" Margin="0,15,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Margin="0,0,0,8" CornerRadius="16"
+                                <Border Margin="0,0,0,8" CornerRadius="10"
                                         Background="{StaticResource RowBrush}"
                                         BorderBrush="{StaticResource RowBorderBrush}"
-                                        BorderThickness="1" Padding="12,11"
+                                        BorderThickness="1" Padding="12,10"
                                         Opacity="{Binding RowOpacity}"
                                         ToolTip="{Binding FreshnessText}">
                                     <Grid>
@@ -125,7 +125,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Width="40" Height="40" CornerRadius="13"
+                                        <Border Width="40" Height="40" CornerRadius="9"
                                                 Background="{Binding IconTileBrush}"
                                                 VerticalAlignment="Center">
                                             <Viewbox Margin="9">
