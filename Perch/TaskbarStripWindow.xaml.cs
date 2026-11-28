@@ -785,10 +785,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
             top = area.Bottom - stripHeight - 40;
         }
 
-        Left = Math.Clamp(left.Value, area.Left + 8,
-            Math.Max(area.Left + 8, area.Right - stripWidth - 8));
-        Top = Math.Clamp(top.Value, area.Top + 8,
-            Math.Max(area.Top + 8, area.Bottom - stripHeight - 8));
+        Left = Math.Clamp(left.Value, area.Left,
+            Math.Max(area.Left, area.Right - stripWidth));
+        Top = Math.Clamp(top.Value, area.Top,
+            Math.Max(area.Top, area.Bottom - stripHeight));
         _floatingLeft = Left;
         _floatingTop = Top;
     }
@@ -803,10 +803,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
         var area = SystemParameters.WorkArea;
         var stripWidth = ActualWidth > 1 ? ActualWidth : 186;
         var stripHeight = ActualHeight > 1 ? ActualHeight : Height;
-        var left = Math.Clamp(Left, area.Left + 8,
-            Math.Max(area.Left + 8, area.Right - stripWidth - 8));
-        var top = Math.Clamp(Top, area.Top + 8,
-            Math.Max(area.Top + 8, area.Bottom - stripHeight - 8));
+        var left = Math.Clamp(Left, area.Left,
+            Math.Max(area.Left, area.Right - stripWidth));
+        var top = Math.Clamp(Top, area.Top,
+            Math.Max(area.Top, area.Bottom - stripHeight));
         if (Math.Abs(Left - left) > 0.5 || Math.Abs(Top - top) > 0.5)
         {
             Left = left;
