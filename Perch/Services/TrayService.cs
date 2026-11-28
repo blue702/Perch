@@ -24,6 +24,7 @@ internal sealed class TrayService : IDisposable
     private readonly MenuItem[] _moreCornerItems;
     private readonly MenuItem _taskbarShadowItem;
     private readonly MenuItem _screenShadowItem;
+    private readonly MenuItem _screenBackdropItem;
     private readonly ContextMenuDismissal _menuDismissal;
     private readonly List<Icon> _retiredIcons = new();
     private Icon? _currentIcon;
@@ -72,6 +73,12 @@ internal sealed class TrayService : IDisposable
         {
             _menu!.IsOpen = false;
             _owner.SetStripScreenShadow(_screenShadowItem.IsChecked);
+        };
+        _screenBackdropItem = new MenuItem { Header = "屏幕背景", IsCheckable = true };
+        _screenBackdropItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            _owner.SetStripScreenBackdrop(_screenBackdropItem.IsChecked);
         };
 
         _moreItem = new MenuItem
@@ -128,6 +135,7 @@ internal sealed class TrayService : IDisposable
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_taskbarShadowItem);
         _menu.Items.Add(_screenShadowItem);
+        _menu.Items.Add(_screenBackdropItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -145,6 +153,7 @@ internal sealed class TrayService : IDisposable
 
             _taskbarShadowItem.IsChecked = _owner.StripTaskbarShadow;
             _screenShadowItem.IsChecked = _owner.StripScreenShadow;
+            _screenBackdropItem.IsChecked = _owner.StripScreenBackdrop;
             for (var index = 0; index < _toneItems.Length; index++)
             {
                 _toneItems[index].IsChecked = (StripTone)index == _owner.CurrentStripTone;

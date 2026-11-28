@@ -71,6 +71,8 @@ public partial class MainWindow : Window
 
     public bool StripScreenShadow => _strip.ScreenShadow;
 
+    public bool StripScreenBackdrop => _strip.ScreenBackdrop;
+
     public void MoveStripToScreen()
     {
         _strip.MoveToScreen();
@@ -89,6 +91,11 @@ public partial class MainWindow : Window
     public void SetStripScreenShadow(bool enabled)
     {
         _strip.SetScreenShadow(enabled);
+    }
+
+    public void SetStripScreenBackdrop(bool enabled)
+    {
+        _strip.SetScreenBackdrop(enabled);
     }
 
     public void DockStrip()

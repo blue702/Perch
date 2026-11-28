@@ -45,6 +45,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private StripTone _tone;
     private bool _taskbarShadow;
     private bool _screenShadow;
+    private bool _screenBackdrop;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -67,8 +68,10 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private readonly MenuItem[] _moreCornerItems;
     private readonly MenuItem _taskbarShadowItem;
     private readonly MenuItem _screenShadowItem;
+    private readonly MenuItem _screenBackdropItem;
     private readonly DropShadowEffect _taskbarShadowEffect;
     private readonly DropShadowEffect _screenShadowEffect;
+    private readonly SolidColorBrush _screenBackdropBrush;
     private readonly ContextMenuDismissal _menuDismissal;
     private IntPtr _dockedMouseHook;
     private LowLevelMouseProc? _dockedMouseProc;
@@ -84,10 +87,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _tone = layout.Tone;
         _taskbarShadow = layout.TaskbarShadow;
         _screenShadow = layout.ScreenShadow;
+        _screenBackdrop = layout.ScreenBackdrop;
 
         InitializeComponent();
         _taskbarShadowEffect = CreateShadowEffect(10, 2, 0.30);
         _screenShadowEffect = CreateShadowEffect(12, 3, 0.40);
+        _screenBackdropBrush = new SolidColorBrush(Color.FromArgb(0xD8, 244, 246, 248));
+        _screenBackdropBrush.Freeze();
         _owner = owner;
         DataContext = viewModel;
         ApplyTheme();
@@ -123,6 +129,12 @@ public partial class TaskbarStripWindow : Window, IDisposable
         {
             _menu!.IsOpen = false;
             SetScreenShadow(_screenShadowItem.IsChecked);
+        };
+        _screenBackdropItem = new MenuItem { Header = "屏幕背景", IsCheckable = true };
+        _screenBackdropItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            SetScreenBackdrop(_screenBackdropItem.IsChecked);
         };
 
         _moreItem = new MenuItem
@@ -181,6 +193,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_taskbarShadowItem);
         _menu.Items.Add(_screenShadowItem);
+        _menu.Items.Add(_screenBackdropItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -198,6 +211,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
             _taskbarShadowItem.IsChecked = _taskbarShadow;
             _screenShadowItem.IsChecked = _screenShadow;
+            _screenBackdropItem.IsChecked = _screenBackdrop;
             for (var index = 0; index < _toneItems.Length; index++)
             {
                 _toneItems[index].IsChecked = (StripTone)index == _tone;
@@ -291,6 +305,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     public bool ScreenShadow => _screenShadow;
 
+    public bool ScreenBackdrop => _screenBackdrop;
+
     public void MoveToScreen()
     {
         _dragMoveTimer.Stop();
@@ -348,6 +364,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
         SaveLayout();
     }
 
+    public void SetScreenBackdrop(bool enabled)
+    {
+        _screenBackdrop = enabled;
+        ApplySurfaceStyle();
+        SaveLayout();
+    }
+
     private void ApplySurfaceStyle()
     {
         var style = _dragStyle
@@ -366,6 +389,15 @@ public partial class TaskbarStripWindow : Window, IDisposable
             : _docked
                 ? _taskbarShadow ? _taskbarShadowEffect : null
                 : _screenShadow ? _screenShadowEffect : null;
+
+        if (!_docked && _screenBackdrop)
+        {
+            StripRoot.Background = _screenBackdropBrush;
+        }
+        else
+        {
+            StripRoot.ClearValue(Border.BackgroundProperty);
+        }
     }
 
     private void BeginDragVisuals()
@@ -798,7 +830,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
             Top = _floatingTop,
             Tone = _tone,
             TaskbarShadow = _taskbarShadow,
-            ScreenShadow = _screenShadow
+            ScreenShadow = _screenShadow,
+            ScreenBackdrop = _screenBackdrop
         });
     }
 

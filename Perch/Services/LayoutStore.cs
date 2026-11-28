@@ -26,6 +26,7 @@ internal sealed class StripLayout
     public StripTone Tone { get; init; } = StripTone.Auto;
     public bool TaskbarShadow { get; init; }
     public bool ScreenShadow { get; init; }
+    public bool ScreenBackdrop { get; init; }
 
     public static StripLayout Default => new();
 }
