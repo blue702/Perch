@@ -47,6 +47,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private bool _taskbarShadow;
     private bool _screenShadow;
     private bool _screenBackdrop;
+    private bool _hideOnFullscreen;
     private bool _pointerDown;
     private bool _dragging;
     private Point _dragStartScreen;
@@ -70,6 +71,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
     private readonly MenuItem _taskbarShadowItem;
     private readonly MenuItem _screenShadowItem;
     private readonly MenuItem _screenBackdropItem;
+    private readonly MenuItem _fullscreenHideItem;
     private readonly DropShadowEffect _taskbarShadowEffect;
     private readonly DropShadowEffect _screenShadowEffect;
     private readonly SolidColorBrush _screenBackdropBrush;
@@ -90,6 +92,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _taskbarShadow = layout.TaskbarShadow;
         _screenShadow = layout.ScreenShadow;
         _screenBackdrop = layout.ScreenBackdrop;
+        _hideOnFullscreen = layout.HideOnFullscreen;
 
         InitializeComponent();
         _taskbarShadowEffect = CreateShadowEffect(10, 2, 0.30);
@@ -137,6 +140,12 @@ public partial class TaskbarStripWindow : Window, IDisposable
         {
             _menu!.IsOpen = false;
             SetScreenBackdrop(_screenBackdropItem.IsChecked);
+        };
+        _fullscreenHideItem = new MenuItem { Header = "全屏时隐藏浮层", IsCheckable = true };
+        _fullscreenHideItem.Click += (_, _) =>
+        {
+            _menu!.IsOpen = false;
+            SetHideOnFullscreen(_fullscreenHideItem.IsChecked);
         };
 
         _moreItem = new MenuItem
@@ -196,6 +205,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _menu.Items.Add(_taskbarShadowItem);
         _menu.Items.Add(_screenShadowItem);
         _menu.Items.Add(_screenBackdropItem);
+        _menu.Items.Add(_fullscreenHideItem);
         _menu.Items.Add(new Separator());
         _menu.Items.Add(_startupItem);
         _menu.Items.Add(new Separator());
@@ -214,6 +224,7 @@ public partial class TaskbarStripWindow : Window, IDisposable
             _taskbarShadowItem.IsChecked = _taskbarShadow;
             _screenShadowItem.IsChecked = _screenShadow;
             _screenBackdropItem.IsChecked = _screenBackdrop;
+            _fullscreenHideItem.IsChecked = _hideOnFullscreen;
             for (var index = 0; index < _toneItems.Length; index++)
             {
                 _toneItems[index].IsChecked = (StripTone)index == _tone;
@@ -309,6 +320,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
 
     public bool ScreenBackdrop => _screenBackdrop;
 
+    public bool HideOnFullscreen => _hideOnFullscreen;
+
     public void MoveToScreen()
     {
         _dragMoveTimer.Stop();
@@ -397,6 +410,13 @@ public partial class TaskbarStripWindow : Window, IDisposable
         _screenBackdrop = enabled;
         ApplySurfaceStyle();
         SaveLayout();
+    }
+
+    public void SetHideOnFullscreen(bool enabled)
+    {
+        _hideOnFullscreen = enabled;
+        SaveLayout();
+        UpdatePresence();
     }
 
     private void ApplySurfaceStyle()
@@ -868,7 +888,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
             Tone = _tone,
             TaskbarShadow = _taskbarShadow,
             ScreenShadow = _screenShadow,
-            ScreenBackdrop = _screenBackdrop
+            ScreenBackdrop = _screenBackdrop,
+            HideOnFullscreen = _hideOnFullscreen
         });
     }
 
@@ -1026,7 +1047,8 @@ public partial class TaskbarStripWindow : Window, IDisposable
         }
 
         var fullscreen = IsFullscreenAppForeground();
-        if (fullscreen)
+        var shouldHide = fullscreen && (_docked || _hideOnFullscreen);
+        if (shouldHide)
         {
             if (IsVisible)
             {

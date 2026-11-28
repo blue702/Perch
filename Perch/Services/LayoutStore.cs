@@ -28,6 +28,7 @@ internal sealed class StripLayout
     public bool TaskbarShadow { get; init; }
     public bool ScreenShadow { get; init; }
     public bool ScreenBackdrop { get; init; }
+    public bool HideOnFullscreen { get; init; } = true;
 
     public static StripLayout Default => new();
 }

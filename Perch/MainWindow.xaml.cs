@@ -73,6 +73,8 @@ public partial class MainWindow : Window
 
     public bool StripScreenBackdrop => _strip.ScreenBackdrop;
 
+    public bool StripHideOnFullscreen => _strip.HideOnFullscreen;
+
     public void MoveStripToScreen()
     {
         _strip.MoveToScreen();
@@ -96,6 +98,11 @@ public partial class MainWindow : Window
     public void SetStripScreenBackdrop(bool enabled)
     {
         _strip.SetScreenBackdrop(enabled);
+    }
+
+    public void SetStripHideOnFullscreen(bool enabled)
+    {
+        _strip.SetHideOnFullscreen(enabled);
     }
 
     public void DockStrip()
