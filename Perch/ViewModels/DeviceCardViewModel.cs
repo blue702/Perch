@@ -16,7 +16,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
     private static readonly Brush AmberTile = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 180, 83, 9)));
     private static readonly Brush Healthy = Freeze(new SolidColorBrush(Color.FromRgb(15, 123, 95)));
     private static readonly Brush Charging = Freeze(new SolidColorBrush(Color.FromRgb(29, 78, 216)));
-    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(194, 65, 12)));
+    private static readonly Brush Warm = Freeze(new SolidColorBrush(Color.FromRgb(184, 134, 11)));
     private static readonly Brush Critical = Freeze(new SolidColorBrush(Color.FromRgb(192, 57, 43)));
     private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(139, 149, 161)));
     private static readonly Brush Track = Freeze(new SolidColorBrush(Color.FromRgb(231, 235, 239)));

@@ -38,7 +38,7 @@ internal static class TrayIconFactory
             : percent >= 60
                 ? Color.FromArgb(34, 197, 94)    // green
                 : percent >= 20
-                    ? Color.FromArgb(245, 158, 11) // orange
+                    ? Color.FromArgb(234, 179, 8)  // yellow
                     : Color.FromArgb(239, 68, 68); // red
 
         // Battery body: a small horizontal cell, readable at 16 px after downscaling.
