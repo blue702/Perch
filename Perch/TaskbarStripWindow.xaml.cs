@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Perch.Services;
 using Perch.ViewModels;
+using Point = System.Windows.Point;
 
 namespace Perch;
 

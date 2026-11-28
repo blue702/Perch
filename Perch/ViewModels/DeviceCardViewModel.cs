@@ -23,6 +23,10 @@ internal sealed class DeviceCardViewModel : ObservableObject
     private static readonly Brush EmptyBar = Freeze(new SolidColorBrush(Color.FromRgb(54, 64, 76)));
     private static readonly Brush PercentNormal = Freeze(new SolidColorBrush(Color.FromRgb(244, 247, 250)));
     private static readonly Brush PercentLow = Freeze(new SolidColorBrush(Color.FromRgb(255, 184, 184)));
+    private static readonly Brush StripTeal = Freeze(new SolidColorBrush(Color.FromRgb(15, 118, 110)));
+    private static readonly Brush StripAmber = Freeze(new SolidColorBrush(Color.FromRgb(180, 83, 9)));
+    private static readonly Brush StripCritical = Freeze(new SolidColorBrush(Color.FromRgb(180, 35, 24)));
+    private static readonly Brush StripMuted = Freeze(new SolidColorBrush(Color.FromRgb(122, 134, 132)));
 
     private static readonly Geometry KeyboardGeometry = Geometry.Parse(
         "M3.2,7 H20.8 A2.2,2.2 0 0 1 23,9.2 V15.8 A2.2,2.2 0 0 1 20.8,18 H3.2 A2.2,2.2 0 0 1 1,15.8 V9.2 A2.2,2.2 0 0 1 3.2,7 Z " +
@@ -163,6 +167,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
     public Brush BatteryBrush { get; private set; } = EmptyBar;
     public Brush TrackBrush => Track;
     public Brush PercentForeground { get; private set; } = PercentNormal;
+    public Brush StripValueBrush { get; private set; } = StripMuted;
     public double RowOpacity => !_isConnected ? 0.58 : _isActive ? 1.0 : 0.82;
 
     public string FreshnessText
@@ -212,6 +217,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
         Raise(nameof(StatusBrush));
         Raise(nameof(BatteryBrush));
         Raise(nameof(PercentForeground));
+        Raise(nameof(StripValueBrush));
         Raise(nameof(RowOpacity));
         Raise(nameof(FreshnessText));
     }
@@ -222,6 +228,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
         {
             BatteryBrush = EmptyBar;
             PercentForeground = _isConnected ? PercentNormal : Muted;
+            StripValueBrush = StripMuted;
             return;
         }
 
@@ -229,6 +236,7 @@ internal sealed class DeviceCardViewModel : ObservableObject
         {
             BatteryBrush = Charging;
             PercentForeground = _percent <= 15 ? PercentLow : PercentNormal;
+            StripValueBrush = StripTeal;
             return;
         }
 
@@ -239,6 +247,12 @@ internal sealed class DeviceCardViewModel : ObservableObject
             _ => Critical
         };
         PercentForeground = _percent <= 15 ? PercentLow : PercentNormal;
+        StripValueBrush = _percent switch
+        {
+            <= 15 => StripCritical,
+            <= 30 => StripAmber,
+            _ => StripTeal
+        };
     }
 
     private static Brush Freeze(Brush brush)

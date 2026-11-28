@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel = new();
     private readonly DeviceMonitor _monitor = new();
     private readonly TaskbarStripWindow _strip;
+    private readonly TrayService _tray;
     private readonly DispatcherTimer _hideTimer;
     private bool _allowClose;
     private bool _suppressAutoHide;
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         };
         _hideTimer.Tick += HideTimer_Tick;
 
+        _tray = new TrayService(this);
         _strip = new TaskbarStripWindow(this, _viewModel);
         _strip.ShowStrip();
         _monitor.SnapshotReady += Monitor_SnapshotReady;
@@ -140,6 +142,11 @@ public partial class MainWindow : Window
         }
     }
 
+    // The tray icon and the taskbar strip share the same flyout and menu state.
+    public void ToggleFromTray() => ToggleFromStrip();
+
+    public void ShowPanelFromTray() => ShowPanel();
+
     public void RefreshFromMenu()
     {
         BeginRefresh();
@@ -149,6 +156,7 @@ public partial class MainWindow : Window
     {
         if (!StartupManager.SetEnabled(enabled))
         {
+            _tray.RefreshAutoStart(!enabled);
             _strip.RefreshAutoStart(!enabled);
             MessageBox.Show(this, "无法更新开机启动设置。", "Perch",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -157,6 +165,7 @@ public partial class MainWindow : Window
 
         _viewModel.AutoStart = enabled;
         StartupToggle.IsChecked = enabled;
+        _tray.RefreshAutoStart(enabled);
         _strip.RefreshAutoStart(enabled);
     }
 
@@ -171,6 +180,10 @@ public partial class MainWindow : Window
         _suppressAutoHide = false;
     }
 
+    public void OnTrayMenuOpened() => OnStripMenuOpened();
+
+    public void OnTrayMenuClosed() => OnStripMenuClosed();
+
     public void ExitFromMenu()
     {
         DisposeResources();
@@ -184,6 +197,7 @@ public partial class MainWindow : Window
         _monitor.SnapshotReady -= Monitor_SnapshotReady;
         _monitor.Dispose();
         _strip.Dispose();
+        _tray.Dispose();
     }
 
     private void PositionWindow()
@@ -205,6 +219,7 @@ public partial class MainWindow : Window
             }
 
             _viewModel.Apply(snapshot);
+            _tray.Update(snapshot);
             if (!_viewModel.IsRefreshing)
             {
                 StopRefreshSpin();
@@ -266,6 +281,7 @@ public partial class MainWindow : Window
         }
 
         _viewModel.AutoStart = enabled;
+        _tray.RefreshAutoStart(enabled);
         _strip.RefreshAutoStart(enabled);
     }
 
