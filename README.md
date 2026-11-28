@@ -1,0 +1,83 @@
+# Perch · 外设电量
+
+一个安静的 Windows 桌面小托盘，用来看一眼键盘、鼠标和手柄还剩多少电。
+
+![Perch 面板预览](docs/preview.png)
+
+## 支持设备
+
+| 设备 | 读取方式 | 电量精度 |
+| --- | --- | --- |
+| **VGN V98 Pro**（VID `320F` / PID `5055`） | 键盘 2.4G 接收器的 HID 电量查询 | 1% |
+| **Delux 2.4G 鼠标**（VID `1D57` / PID `FA65`，8K 接收器） | 接收器主动推送的 HID 电量报文 | 1% |
+| **Xbox 无线控制器**（蓝牙 LE） | Windows 缓存的蓝牙设备电量属性 | 1% |
+
+界面按设备类型显示独立配色：键盘薄荷绿、鼠标淡紫、手柄暖黄。低电量会转为琥珀色/珊瑚红，充电时显示蓝色充电状态。
+
+## 使用
+
+1. 双击 `dist\Perch.exe` 启动。首次启动会直接打开面板。
+2. 关闭面板后，程序留在系统托盘。Windows 11 默认会把新图标放进 `^` 溢出区，可把它拖到任务栏方便随时打开。
+3. **左键**点击托盘图标：打开/收起面板。
+4. **右键**点击托盘图标：
+   - 打开面板
+   - 立即刷新
+   - 开机自动启动
+   - 退出 Perch
+5. 面板右下角的 `开机自启` 开关与菜单中的选项等价，写入当前用户的启动项，不需要管理员权限。
+6. 如果 Perch 已在托盘运行，再次双击 exe 会直接唤起面板，不会重复启动第二个实例。
+
+按 `Esc`、点击面板右上角的 `×`，或点击桌面其他位置，都会收起面板。
+
+## 行为说明
+
+- 每 **10 秒**主动查询一次 VGN 键盘和 Xbox 手柄；Delux 鼠标由接收器实时推送（约 2 秒一次）。
+- Delux 鼠标休眠时不会继续推送，面板会保留最近一次数值并标记为「休眠」；移动鼠标后会自动恢复实时。
+- 程序会把最近一次电量缓存在本机。重启后即使设备正在休眠，也能先看到上次的值，同时状态会明确标为休眠/离线。
+- 所有数据都来自本机的 HID / PnP 接口，不联网、不上传。
+- 运行日志：`%LOCALAPPDATA%\Perch\perch.log`
+- 最近电量缓存：`%LOCALAPPDATA%\Perch\last-known.json`
+
+## 系统要求
+
+- Windows 10 / 11，64 位
+- [.NET 7 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/7.0)（当前电脑已安装）
+- 一个可用的 2.4G USB 接收器 / 蓝牙适配器
+
+`dist\Perch.exe` 是单文件程序，不需要安装；直接复制到合适位置即可。如果以后移动了 exe 位置，请在面板里关掉再打开一次「开机自启」，让启动项指向新路径。
+
+## 卸载
+
+1. 关闭「开机自启」开关。
+2. 右键托盘图标，选择「退出 Perch」。
+3. 删除 `Perch.exe`。
+4. 如需彻底清理，可删除 `%LOCALAPPDATA%\Perch` 文件夹。
+
+## 从源码构建
+
+```powershell
+cd Perch
+dotnet build
+dotnet publish -c Release -o ..\dist
+```
+
+项目使用 .NET 7 WPF，无第三方 NuGet 依赖。
+
+## 已知边界
+
+- HID 协议来自对具体型号的适配。如果换成其他 VGN 键盘、其他接收器或不同协议版本的设备，可能需要扩展 `VgnProvider` / `DeluxProvider`。
+- 只有接收器在位且键盘/鼠标处于可通信状态时才能读到新数值；休眠时会显示上次缓存，而不是伪造实时值。
+- Xbox 手柄的百分比来自 Windows 的蓝牙电量缓存；不同固件/连接方式下，Windows 更新该数值的节奏可能略慢于游戏内电量。
+- 面板目前固定显示这三类设备；增加更多设备需要调整界面布局。
+
+## 参考
+
+设备协议的实现参考了以下公开资料，仅借鉴协议事实，代码为本项目独立实现：
+
+- [JKWTCN/BatteryMonitor](https://github.com/JKWTCN/BatteryMonitor) — VGN / VXE 系列 HID 电量协议（MIT）
+- [alexandrewillame/shark-deck](https://github.com/alexandrewillame/shark-deck) — Beken 8K 接收器报文格式说明
+- [muedsa/BluetoothLEBatteryMonitor](https://github.com/muedsa/BluetoothLEBatteryMonitor) — Windows 蓝牙设备电量属性键
+
+## 隐私
+
+Perch 不包含遥测、网络请求或账号系统。它只读取本机的 HID 设备、Windows PnP 属性，并在 `%LOCALAPPDATA%\Perch` 写入日志和最近一次电量。
