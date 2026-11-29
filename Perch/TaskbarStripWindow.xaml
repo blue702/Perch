@@ -139,14 +139,15 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="1" Height="12" Margin="0,0,7,0"
+                            <!-- Gap lives on the separator (not on the chip) so the first and
+                                 last chips end up with the same 7px inset from the pill edge. -->
+                            <Border Width="1" Height="12" Margin="7,0,7,0"
                                     Background="{DynamicResource StripSeparatorBrush}"
                                     Visibility="{Binding ShowLeadingSeparator, Converter={StaticResource BoolToVisibility}}" />
                             <ContentControl Content="{Binding Device}"
                                             ContentTemplate="{StaticResource StripChipTemplate}"
                                             HorizontalContentAlignment="Center"
-                                            VerticalContentAlignment="Center"
-                                            Margin="0,0,7,0" />
+                                            VerticalContentAlignment="Center" />
                         </StackPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
